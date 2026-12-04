@@ -57,12 +57,15 @@ export function raceMarkup() {
     <div class="cr-overlay" data-overlay hidden></div>
   </section>`;
 }
-export function deliveryCue(aim, lateral, altitude = aim?.target.altitude) {
+export function deliveryCue(aim, lateral, altitude = aim?.target.altitude, leaders) {
   if (!aim || aim.meters >= 400 || aim.meters <= 0) return '';
   if (aim.ready) return '✦  DROP PRESENT';
-  const correction = aim.correction ?? (aim.target.lateral - lateral);
-  const action = aim.aligned ? 'HOLD LINE' : correction < 0 ? '←  FLY LEFT' : 'FLY RIGHT  →';
-  const vertical = aim.target.altitude - altitude;
+  const correction = leaders
+    ? aim.target.lateral - leaders.lateral
+    : (aim.correction ?? (aim.target.lateral - lateral));
+  const onLine = leaders ? Math.abs(correction) < 0.09 : aim.aligned;
+  const action = onLine ? 'HOLD LINE' : correction < 0 ? '←  FLY LEFT' : 'FLY RIGHT  →';
+  const vertical = aim.target.altitude - (leaders?.altitude ?? altitude);
   const pitch = Math.abs(vertical) > 0.15 ? vertical > 0 ? ' ↑ CLIMB' : ' ↓ DESCEND' : '';
   return action + pitch + '  ·  ' + Math.round(aim.meters) + ' M';
 }
@@ -130,7 +133,7 @@ export function createHud(root, lines = []) {
       const total = state.delivered+' / '+state.targets.length;
       if (deliveries.textContent !== total) deliveries.textContent = total;
       const aim = state.aim;
-      const cue = deliveryCue(aim, state.lateral, state.altitude);
+      const cue = deliveryCue(aim, state.lateral, state.altitude, state.tow?.front);
       drop.hidden = !cue;
       if (cue) {
         drop.textContent = cue;

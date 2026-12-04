@@ -3,6 +3,7 @@ import { getBuildRecord, resolveStats } from './catalog.js';
 import { STAGE, BYPASS_PENALTY, medalForTime, routeCenter, stageClock } from './stage.js';
 import { updateAim, tickParcel } from './parcel.js';
 
+import { resetTowPath } from './tow-path.js';
 import { updateMotion } from './flight-motion.js';
 import { initializeLineGates, tickLineGates } from './line-gates.js';
 import { initializeFlightLines, tickFlightLines } from './flight-lines.js';
@@ -54,6 +55,7 @@ export function createRace(profile = {}) {
     dropQueued: false,
     cleanSector: true,
   };
+  resetTowPath(race);
   initializeLineGates(race);
   initializeFlightLines(race);
   updateAim(race);
@@ -82,9 +84,7 @@ function tickStage(race) {
       race.lateral = gateCenter;
       race.altitude = 0.4;
       race.speed *= 0.68;
-      race.heading = 0;
-      race.leadHeading = 0;
-      race.lateralSpeed = 0;
+      resetTowPath(race);
       race.lastRecovery = race.elapsed;
       race.cleanSector = false;
     }

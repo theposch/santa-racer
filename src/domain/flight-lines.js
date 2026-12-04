@@ -1,12 +1,14 @@
 import { flightX, flightY } from './course.js';
 import { LINE_LAYOUT } from './flight-line-layout.js';
 import { BYPASS_PENALTY } from './stage.js';
+import { TEAM_LENGTH } from './tow-path.js';
+import { FLIGHT_POST_RADIUS, sweptPostContact } from './flight-post-contact.js';
 import { projectedTow } from './tow-geometry.js';
 
-const approachDistance = 9;
+const approachDistance = TEAM_LENGTH + 2.5;
 const teamRadius = 1.32;
 const verticalRadius = 0.8;
-export const FLIGHT_POST_RADIUS = 0.32;
+export { FLIGHT_POST_RADIUS };
 
 function opening(distance, aperture) {
   return {
@@ -22,11 +24,17 @@ export const FLIGHT_LINES = LINE_LAYOUT.map((line) => ({
   wide: opening(line.distance, line.wide),
 }));
 
-export function initializeFlightLines(race) {
-  race.flightLineIndex = 0;
+function resetSweep(race) {
+  race.postSections = null;
+  race.touchedPost = null;
   race.lineFront = null;
   race.lineWheel = null;
   race.lastTowSample = null;
+}
+
+export function initializeFlightLines(race) {
+  race.flightLineIndex = 0;
+  resetSweep(race);
   race.lastFlightLine = null;
   race.lineSurgeUntil = 0;
   race.flightLines = { fast: 0, wide: 0, graze: 0, miss: 0 };
@@ -104,9 +112,7 @@ function resolveLine(race, line, crossing) {
     speedChange: race.speed - before,
   };
   race.flightLineIndex++;
-  race.lineFront = null;
-  race.lineWheel = null;
-  race.lastTowSample = null;
+  resetSweep(race);
 }
 
 // Interpolate between consecutive world positions of each rank at the real gate
@@ -121,15 +127,15 @@ export function tickFlightLines(race, previousDistance, previousLateral, previou
   let line = FLIGHT_LINES[race.flightLineIndex];
   // Seeking past a gate must never retroactively award it. A legitimate final
   // runner crossing may occur just after the rig origin has passed the plane.
+  if (race.tow && race.lastTowSample && race.lastTowSample !== race.previousTow) resetSweep(race);
   while (line && previousDistance > line.distance + 1.2) {
-    race.lastTowSample = null;
-    race.lineFront = null;
-    race.lineWheel = null;
+    resetSweep(race);
     line = FLIGHT_LINES[++race.flightLineIndex];
   }
   if (!line || race.distance < line.distance - approachDistance || race.distance <= previousDistance) return;
   const previous =
     race.lastTowSample ??
+    race.previousTow ??
     projectedTow({
       ...race,
       distance: previousDistance,
@@ -138,9 +144,16 @@ export function tickFlightLines(race, previousDistance, previousLateral, previou
     });
   const current = projectedTow(race);
   race.lastTowSample = current;
+  if (race.tow && race.previousTow && race.touchedPost == null)
+    race.touchedPost = sweptPostContact(race, line);
   race.lineFront ??= crossing(previous.front, current.front, line.distance);
   race.lineWheel ??= crossing(previous.wheel, current.wheel, line.distance);
   const rear = crossing(previous.rear, current.rear, line.distance);
-  if (rear && race.lineFront && race.lineWheel)
-    resolveLine(race, line, passResult(race.lineFront, race.lineWheel, rear, line));
+  if (rear && race.lineFront && race.lineWheel) {
+    const result =
+      race.touchedPost == null
+        ? passResult(race.lineFront, race.lineWheel, rear, line)
+        : { result: 'graze', postX: race.touchedPost };
+    resolveLine(race, line, result);
+  }
 }

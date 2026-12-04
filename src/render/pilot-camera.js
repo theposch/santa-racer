@@ -1,4 +1,4 @@
-import {courseAttitude} from '../domain/tow-geometry.js';
+import { courseAttitude } from '../domain/tow-geometry.js';
 import * as T from '/vendor/three.module.js';
 import { flightY } from './course.js';
 import { viewMotion } from './speed-cues.js';
@@ -13,16 +13,18 @@ export function createPilotCamera(hull = new T.Object3D()) {
   const point = new T.Vector3(),
     world = new T.Vector3();
   const up = T.Object3D.DEFAULT_UP;
-  let lastTime, lastMode;
+  let lastTime, lastMode, shortAxisFov;
   function update(state, opts, w, h) {
     const t = opts.time ?? state.elapsed;
     const delta = lastTime === undefined ? 0 : Math.min(0.1, Math.max(0, t - lastTime));
     const first = opts.camera === 'cockpit',
       motion = opts.motion !== false,
       d = state.distance;
-    const changed = lastMode !== opts.camera || !delta || t - lastTime > 0.5;
+    // High-refresh phones often draw the same fixed physics tick twice. The
+    // second draw must preserve the lens and boom interpolation from the first.
+    const changed = lastTime === undefined || lastMode !== opts.camera || t < lastTime || t - lastTime > 0.5;
     const feel = viewMotion(state, first, motion);
-    const {x,courseYaw,curveRoll}=courseAttitude(d,state.lateral);
+    const { x, courseYaw, curveRoll } = courseAttitude(d, state.lateral);
     const yaw = courseYaw + feel.slipYaw;
     hull.position.set(x, flightY(d, state.altitude), -d);
     hull.rotation.set(feel.pitch, yaw, feel.roll - curveRoll, 'YXZ');
@@ -52,7 +54,13 @@ export function createPilotCamera(hull = new T.Object3D()) {
     camera.up.copy(up);
     camera.lookAt(aim.add(hull.position));
     camera.rotateZ(feel.cameraRoll - (motion ? curveRoll * 0.3 : 0));
-    const fov = changed ? feel.fov : T.MathUtils.lerp(camera.fov, feel.fov, 1 - Math.exp(-delta * 6));
+    shortAxisFov = changed ? feel.fov : T.MathUtils.lerp(shortAxisFov, feel.fov, 1 - Math.exp(-delta * 6));
+    // Retain the rally lens across the shorter screen dimension. Turning the
+    // phone upright adds sky and foreground while preserving room to steer.
+    const fov =
+      w >= h
+        ? shortAxisFov
+        : T.MathUtils.radToDeg(2 * Math.atan((Math.tan(T.MathUtils.degToRad(shortAxisFov) * 0.5) * h) / w));
     if (Math.abs(camera.fov - fov) > 0.005 || camera.aspect !== w / h) {
       camera.fov = fov;
       camera.aspect = w / h;

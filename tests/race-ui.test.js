@@ -33,6 +33,16 @@ test('delivery cue gives an approaching player a steering correction and the rel
   assert.equal(deliveryCue({ ...aim, meters: 950 }, 0), '');
 });
 
+test('on a delivery approach the arrow guides the leaders while the release cue follows the sleigh', () => {
+  const aim = { meters: 260, target: { lateral: -0.4, altitude: 0.5 }, aligned: true, correction: 0.5 };
+  const leaders = { lateral: 0.2, altitude: 0.3 };
+  assert.match(deliveryCue(aim, -0.75, 0.5, leaders), /LEFT.*CLIMB/);
+  leaders.lateral = -0.41;
+  leaders.altitude = 0.5;
+  assert.match(deliveryCue({ ...aim, aligned: false }, 0.4, 0.7, leaders), /HOLD LINE/);
+  assert.match(deliveryCue({ ...aim, ready: true }, 0.4, 0.7, leaders), /DROP PRESENT/);
+});
+
 test('a first clear shows the medal, time and earned reward together', () => {
   const html = resultsPanel(
     {

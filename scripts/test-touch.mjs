@@ -26,7 +26,7 @@ window.pump=(dt)=>{
   const sample=input.read(), previous=race.elapsed;
   stepRace(race,sample,dt);
   if(race.elapsed!==previous) input.acknowledge();
-  return {sample,elapsed:race.elapsed,bank:race.bank,boosting:race.boosting,trusted};
+  return {sample,elapsed:race.elapsed,leadBank:race.leadBank,bank:race.bank,boosting:race.boosting,trusted};
 };
 </script></body>`;
 
@@ -72,7 +72,8 @@ try {
     assert.equal(cmd.sample.steer, 1);
     assert.equal(cmd.sample.pitch, 1);
     assert.equal(cmd.boosting, true);
-    assert.ok(cmd.bank > 0);
+    assert.ok(cmd.leadBank > 0, 'The leaders must respond in the first simulation tick');
+    assert.ok(cmd.bank < cmd.leadBank, 'The sleigh must trail the commanded turn');
     await send('touchMove', [{ ...thumb, x: thumb.x - 28 }, second]);
     await page.waitForFunction(() => sample().steer === -1);
     await send('touchEnd', [second]);
@@ -109,8 +110,8 @@ try {
         pad.width +
         'px, boost ' +
         boost.width +
-        'px, full diagonal at 28px, bank after 1 tick ' +
-        cmd.bank.toFixed(3) +
+        'px, full diagonal at 28px, leader bank after 1 tick ' +
+        cmd.leadBank.toFixed(3) +
         ', independent two-finger release, 120Hz short-tap retention.',
     );
     await page.close();
@@ -124,6 +125,7 @@ try {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.install();
   const types = {
     '.js': 'text/javascript',
     '.html': 'text/html',
@@ -216,6 +218,47 @@ try {
     '→',
     recovery.charge.toFixed(1) + '%.',
   );
+
+  // Approach the first roof on a fresh run using only the same cues a player sees.
+  await page.locator('[data-action="pause"]').tap();
+  const browserNow = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(new Date(browserNow + 5000));
+  await page.getByRole('button', { name: 'Restart stage' }).tap();
+  const guidance = page.locator('[data-drop-hint]');
+  // The normal race RAF and physics run on a controlled browser clock from here.
+  // Network/CDP latency between reading the green cue and pressing DROP takes no game time.
+  for (let frame = 0; frame < 60 && !(await guidance.isVisible()); frame++) {
+    await page.clock.fastForward(500);
+  }
+  assert.ok(await guidance.isVisible(), 'The first roof must enter range');
+  const stickCenter = await point('[data-stick]', 1);
+  const dropButton = await point('[data-hold="drop"]', 2);
+  let previousSteer = 0;
+  let releaseTime = '';
+  for (let frame = 0; frame < 200 && !releaseTime && (await guidance.isVisible()); frame++) {
+    const cue = await guidance.textContent();
+    const steer = cue.includes('LEFT') ? -13 : cue.includes('RIGHT') ? 13 : 0;
+    if (steer !== previousSteer) {
+      if (steer) {
+        const steeringThumb = { ...stickCenter, x: stickCenter.x + steer };
+        await dispatch(previousSteer ? 'touchMove' : 'touchStart', [steeringThumb]);
+      } else await dispatch('touchEnd', []);
+      previousSteer = steer;
+    }
+    if (cue.includes('DROP PRESENT')) {
+      releaseTime = await page.locator('[data-time]').textContent();
+      await dispatch('touchStart', [dropButton]);
+      await dispatch('touchEnd', []);
+      assert.equal(await page.locator('[data-time]').textContent(), releaseTime);
+    } else await page.clock.fastForward(32);
+  }
+  assert.ok(releaseTime, 'Guiding the leaders onto the roof approach must yield a release window');
+  await page.clock.runFor(32);
+  assert.doesNotMatch(await page.locator('[data-flash]').textContent(), /DROP MISSED/);
+  await page.clock.fastForward(2800);
+  assert.equal(await page.locator('[data-delivered]').textContent(), '1 / 5');
+  assert.deepEqual(errors, []);
+  console.log('First Battersea roof delivered with cue-guided touch steering and a trusted release at', releaseTime);
   await page.close();
 } finally {
   await browser.close();

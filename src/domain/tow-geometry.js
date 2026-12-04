@@ -5,6 +5,7 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // Two articulated draw lengths start ahead of the runner tips. All local
 // coordinates are metres, with the sleigh looking down its negative Z axis.
 export function rankCenter(state, leader, out = {}) {
+  if (state.tow) return localRank(state, leader, out);
   const bank = state.bank ?? 0,
     leadBank = state.leadBank ?? bank;
   const leadYaw = clamp((state.leadHeading ?? 0) - (state.heading ?? 0) + 0.093 * leadBank, -0.52, 0.52);
@@ -48,7 +49,38 @@ export function courseAttitude(distance, lateral) {
   };
 }
 
+// Convert a flown world point back into the visible hull frame. Applying the
+// renderer’s YXZ rotation then places this rank on the very same gate sample.
+function localRank(state, leader, out) {
+  const point = leader ? state.tow.front : state.tow.wheel;
+  const track = courseAttitude(state.distance, state.lateral);
+  const hull = hullAttitude(state);
+  const yaw = track.courseYaw + hull.slipYaw,
+    roll = hull.roll - track.curveRoll;
+  out.hullPitch = hull.pitch;
+  out.hullRoll = roll;
+  const dx = point.x - track.x,
+    dy = point.y - flightY(state.distance, state.altitude),
+    dz = state.distance - point.d;
+  const sy = Math.sin(yaw),
+    cy = Math.cos(yaw),
+    sp = Math.sin(hull.pitch),
+    cp = Math.cos(hull.pitch);
+  const sr = Math.sin(roll),
+    cr = Math.cos(roll);
+  const x1 = cy * dx - sy * dz,
+    z1 = sy * dx + cy * dz;
+  const y2 = cp * dy + sp * z1;
+  out.x = cr * x1 + sr * y2;
+  out.y = -sr * x1 + cr * y2 - 1.1;
+  out.z = -sp * dy + cp * z1;
+  out.rankYaw = point.heading - courseAttitude(point.d, point.lateral).courseYaw + yaw;
+  out.lift = clamp(point.pitch * 0.63, -0.3, 0.32);
+  return out;
+}
+
 export function projectedTow(state) {
+  if (state.tow) return state.tow;
   const { distance, lateral, altitude } = state,
     track = courseAttitude(distance, lateral),
     hull = hullAttitude(state);

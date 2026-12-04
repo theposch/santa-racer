@@ -14,18 +14,18 @@ import { stageGates } from '../src/domain/course.js';
 
 function courierInputs(race) {
   const { aim } = race;
+  const leaders = race.tow.front;
   const approachingRoof = aim && aim.meters < 470;
-  const steerError = approachingRoof ? aim.correction : routeCenter(race.distance + 12) - race.lateral;
   const line = FLIGHT_LINES[race.flightLineIndex];
-  const gateInSight = !approachingRoof && line && line.distance - race.distance < 220;
+  const gateInSight = !approachingRoof && line && line.distance - leaders.d < 230;
   const chosen = gateInSight ? line[race.flightLineIndex % 5 === 0 ? 'wide' : 'fast'] : null;
-  const steer = chosen
-    ? 4 * (chosen.lateral - race.lateral) - 0.8 * race.lateralSpeed
-    : 3.3 * steerError - race.bank * 0.3;
-  const desiredHeight = approachingRoof ? aim.target.altitude : (chosen?.altitude ?? 0.4);
+  // Lead the team to the roof or aperture. Use the release cue on the trailing sleigh.
+  const target = approachingRoof ? aim.target : chosen;
+  const lateral = target?.lateral ?? routeCenter(leaders.d + 12);
+  const altitude = target?.altitude ?? 0.4;
   return {
-    steer: Math.max(-1, Math.min(1, steer)),
-    pitch: (desiredHeight - race.altitude) * 3.5,
+    steer: Math.max(-1, Math.min(1, 4 * (lateral - leaders.lateral))),
+    pitch: (altitude - leaders.altitude) * 3.5,
     boost: race.boost > 9 && !approachingRoof,
     drop: Boolean(aim?.ready),
   };

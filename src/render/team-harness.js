@@ -1,6 +1,6 @@
 import * as T from '/vendor/three.module.js';
-import { TEAM_LAYOUT, traceSag } from './team-pose.js';
-import { driverReinEndpoint } from './driver-pose.js';
+import { traceSag } from './team-pose.js';
+import { createTraceLayout } from './tow-harness-layout.js';
 
 const socketTransform = new T.Matrix4();
 
@@ -56,42 +56,14 @@ export function buildHarness(animals) {
   bars.frustumCulled = fittings.frustumCulled = false;
   group.add(bars, fittings);
 
-  const curves = [];
+  const layout = createTraceLayout();
+  const { runs: curves, crossbars } = layout;
+  for (const position of layout.fairleads) {
+    const fairlead = new T.Mesh(rings, brass);
+    fairlead.position.copy(position);
+    group.add(fairlead);
+  }
   const V = () => new T.Vector3();
-  function line(a, b, width, thickness, pigment) {
-    curves.push({ a, b, width, thickness, pigment: new T.Color(pigment), tension: 0.6 });
-    return curves.length - 1;
-  }
-  const crossbars = TEAM_LAYOUT.map(() => ({ center: V(), left: V(), right: V() }));
-  const middle = V(),
-    rearMount = new T.Vector3(0, 0.88, -1.21);
-  const straps = [],
-    reins = [];
-  const handEnds = [V(), V()];
-  const starts = TEAM_LAYOUT.map(() => [V(), V()]);
-  const bridles = TEAM_LAYOUT.map(() => ({ bit: V(), guide: V() }));
-  for (let i = 0; i < 4; i++) {
-    const bar = crossbars[i],
-      side = i % 2 === 0 ? -1 : 1;
-    straps[i] = [
-      line(starts[i][0], bar.left, 0.013, 0.004, 0x6e472f),
-      line(starts[i][1], bar.right, 0.013, 0.004, 0x6e472f),
-      line(bar.center, i < 2 ? new T.Vector3(side * 0.62, 0.85, -1.1) : middle, 0.013, 0.004, 0x5d422f),
-    ];
-    const previous = i < 2 ? new T.Vector3(side * 0.47, 1.2, -1.32) : bridles[i - 2].guide;
-    reins[i] = [
-      line(previous, bridles[i].guide, 0.0085, 0.0036, 0x7a5137),
-      line(bridles[i].guide, bridles[i].bit, 0.0085, 0.0036, 0x765139),
-    ];
-    if (i < 2) {
-      // A fairlead on the cowl lifts the hand-to-team rein above the panel.
-      const fairlead = new T.Mesh(rings, brass);
-      fairlead.position.copy(previous);
-      group.add(fairlead);
-      reins[i].push(line(handEnds[i], previous, 0.01, 0.0043, 0x765139));
-    }
-  }
-  const centerline = line(middle, rearMount, 0.01, 0.005, 0x4d4233);
   const segments = 7,
     sides = 4,
     verts = (segments + 1) * sides;
@@ -101,12 +73,13 @@ export function buildHarness(animals) {
     norm = new Float32Array(pos.length),
     colors = new Float32Array(pos.length);
   for (let k = 0; k < curves.length; k++) {
+    const pigment = new T.Color(curves[k].color);
     for (let j = 0; j <= segments; j++)
       for (let s = 0; s < sides; s++) {
         const idx = k * verts + j * sides + s,
           next = k * verts + j * sides + ((s + 1) % sides);
         if (j < segments) indices.push(idx, idx + sides, next, next, idx + sides, next + sides);
-        curves[k].pigment.toArray(colors, idx * 3);
+        pigment.toArray(colors, idx * 3);
       }
   }
   geometry.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
@@ -126,16 +99,9 @@ export function buildHarness(animals) {
     item = new T.Object3D();
 
   const fittingKeys = ['left', 'center', 'right'];
-  function setBar(i, animal) {
-    const bar = crossbars[i],
-      p = animal.pose;
-    const x = p.x + 1.49 * Math.sin(p.turn),
-      y = p.y + 1.008 - 0.077 * (1 - p.tension),
-      z = p.z + 1.49 * Math.cos(p.turn);
-    bar.center.set(x, y, z);
-    axis.set(Math.cos(p.turn), Math.sin(p.roll) * 0.5, -Math.sin(p.turn)).normalize();
-    bar.left.copy(bar.center).addScaledVector(axis, -0.325);
-    bar.right.copy(bar.center).addScaledVector(axis, 0.325);
+  function setBar(i) {
+    const bar = crossbars[i];
+    axis.subVectors(bar.right, bar.left).normalize();
     item.position.copy(bar.center);
     item.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP, axis);
     item.updateMatrix();
@@ -145,26 +111,13 @@ export function buildHarness(animals) {
       item.updateMatrix();
       fittings.setMatrixAt(i * 3 + n, item.matrix);
     }
-    const sockets = animal.sockets,
-      s = i % 2 === 0 ? 'Left' : 'Right';
-    starts[i][0].copy(sockets.traceLeft.point);
-    starts[i][1].copy(sockets.traceRight.point);
-    bridles[i].bit.copy(sockets['bit' + s].point);
-    bridles[i].guide.copy(sockets['guide' + s].point);
-    for (const idx of straps[i]) curves[idx].tension = p.tension;
-    for (const idx of reins[i]) curves[idx].tension = i % 2 === 0 ? p.tensionLeft : p.tensionRight;
   }
 
   function update(state) {
     if (animals.length !== 4) return;
     group.visible = true;
-    driverReinEndpoint(state, -1, handEnds[0]);
-    driverReinEndpoint(state, 1, handEnds[1]);
-    for (let i = 0; i < 4; i++) setBar(i, animals[i]);
-    middle.copy(crossbars[2].center).lerp(crossbars[3].center, 0.5);
-    middle.z += 0.55;
-    middle.y -= 0.065;
-    curves[centerline].tension = animals[2].pose.tension;
+    layout.update(animals, state);
+    for (let i = 0; i < 4; i++) setBar(i);
     bars.instanceMatrix.needsUpdate = fittings.instanceMatrix.needsUpdate = true;
     let at = 0;
     for (const { a, b, width, thickness, tension } of curves) {

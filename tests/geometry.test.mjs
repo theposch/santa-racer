@@ -54,8 +54,9 @@ test('delivery houses stand on the bank and successful parcel endpoints are insi
   const race = createRace(defaultProfile());
   while (!race.finished) {
     const aim = race.aim;
-    const steer = aim ? Math.max(-1, Math.min(1, 3 * aim.correction - race.bank * 0.55)) : 0;
-    stepRace(race, { steer, drop: aim?.ready }, 1 / 60);
+    const steer = aim ? Math.max(-1, Math.min(1, 4 * (aim.target.lateral - race.tow.front.lateral))) : 0;
+    const pitch = aim ? 4 * (aim.target.altitude - race.tow.front.altitude) : 0;
+    stepRace(race, { steer, pitch, drop: aim?.ready }, 1 / 60);
     if (race.lastDrop?.hit) {
       const drop = race.lastDrop,
         roof = roofGeometry(race.targets[drop.targetIndex]);

@@ -13,24 +13,31 @@ function fly(race, input, ticks) {
 test('full stick initiates a lane change within 200ms, small stick preserves fine aim', () => {
   const full = fly(stock(), { steer: 1 }, 12);
   const small = fly(stock(), { steer: 0.25 }, 12);
-  assert.ok(full.bank > 0.86 && full.bank <= 1);
-  assert.ok(full.lateral > 0.025 && full.lateral < 0.08);
-  assert.ok(small.lateral > full.lateral * 0.1 && small.lateral < full.lateral * 0.3);
+  assert.ok(full.leadBank > 0.86 && full.leadBank <= 1);
+  assert.ok(full.tow.front.lateral > 0.025 && full.tow.front.lateral < 0.08);
+  assert.ok(
+    small.tow.front.lateral > full.tow.front.lateral * 0.1 &&
+      small.tow.front.lateral < full.tow.front.lateral * 0.38,
+  );
 });
 
-test('countersteer reverses the bank within four physics ticks; releasing limits coast to two metres', () => {
-  const race = fly(stock(), { steer: 1 }, 30);
-  const before = race.lateral;
-  fly(race, {}, 24);
-  assert.ok(race.lateral - before < 0.06);
+test('the leading bank reverses within four ticks and the hull follows the released or reversed trace', () => {
+  const race = stock();
+  race.speed = 240;
+  fly(race, { steer: 1 }, 30);
+  const before = race.tow.front.lateral;
+  fly(race, {}, 40);
+  assert.ok((race.tow.front.lateral - before) * 34 < 3.7);
+  assert.ok(Math.abs(race.lateral - race.tow.front.lateral) < 0.015);
   assert.ok(Math.abs(race.bank) < 0.005);
-  const reverse = fly(stock(), { steer: 1 }, 30);
+  const reverse = stock();
+  reverse.speed = 240;
+  fly(reverse, { steer: 1 }, 30);
   fly(reverse, { steer: -1 }, 4);
-  assert.ok(reverse.bank < 0);
-  // Momentum carries the hull briefly along the previous arc after the team leans back.
+  assert.ok(reverse.leadBank < 0 && reverse.bank > 0);
   assert.ok(reverse.lateralSpeed > 0);
-  fly(reverse, { steer: -1 }, 7);
-  assert.ok(reverse.lateralSpeed < 0);
+  fly(reverse, { steer: -1 }, 18);
+  assert.ok(reverse.lateralSpeed < 0 && reverse.bank < 0);
 });
 
 test('stock flying launch reaches 225 km/h in 3.5s; brake and boost have distinct immediate effects', () => {
@@ -75,9 +82,9 @@ test('stock, steering, engine and booster upgrades remain perceptibly different 
   const lane = fly(stock(), { steer: 0.7 }, 12);
   const snap = fly(build('harness', 'snapline'), { steer: 0.7 }, 12);
   const carve = fly(build('runners', 'carvers'), { steer: 0.7 }, 12);
-  assert.ok(carve.lateral > lane.lateral * 1.2);
-  assert.ok(snap.bank > lane.bank);
-  assert.ok(carve.bank < snap.bank);
+  assert.ok(carve.tow.front.lateral > lane.tow.front.lateral * 1.16);
+  assert.ok(snap.leadBank > lane.leadBank && snap.tow.front.lateral > lane.tow.front.lateral);
+  assert.ok(carve.leadBank < snap.leadBank);
 
   const long = build('booster', 'afterglow'),
     short = build('booster', 'flashpair');

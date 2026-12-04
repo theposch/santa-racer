@@ -1,4 +1,4 @@
-import {hullAttitude} from '../domain/tow-geometry.js';
+import { hullAttitude } from '../domain/tow-geometry.js';
 import { flightY, gateX, random } from './course.js';
 import { STAGE } from '../domain/stage.js';
 import { nearFlightLine } from '../domain/flight-line-layout.js';
@@ -8,10 +8,10 @@ export function viewMotion(state, cockpit, motionEnabled) {
   const speed = state.speed ?? 0,
     fraction = limit((speed - 50) / 255, 0, 1),
     bank = state.bank ?? 0;
-  // The vehicle points into its actual velocity. The camera anticipates only part
-  // of the slip angle so the pilot can still see the sleigh move across the course.
-  const {slipYaw,towAngle,pitch,roll}=hullAttitude(state);
-  const lookYaw = slipYaw * (cockpit ? 0.93 : 0.62) - towAngle * (cockpit ? 0.13 : 0.22);
+  // The reins move the leaders first. Keep the pilot looking over the cowl so
+  // the team visibly crosses it before the hull and its camera follow.
+  const { slipYaw, towAngle, pitch, roll } = hullAttitude(state);
+  const lookYaw = cockpit ? slipYaw : slipYaw * 0.72;
   const sprintPulse = limit(((state.lineSurgeUntil ?? 0) - (state.elapsed ?? 0)) / 1.5, 0, 1);
   return {
     slipYaw,
@@ -21,7 +21,7 @@ export function viewMotion(state, cockpit, motionEnabled) {
     pitch,
     liftLook: pitch * (cockpit ? 0.69 : 0.48),
     cameraRoll: motionEnabled ? -bank * (cockpit ? 0.115 : 0.135) : 0,
-    eyeSide: motionEnabled && !cockpit ? -bank * 0.34 - towAngle * 0.6 : 0,
+    eyeSide: motionEnabled && !cockpit ? -bank * 0.34 : 0,
     fov:
       (cockpit ? 67 : 58) +
       (motionEnabled ? fraction * 10 + Math.max(state.boosting ? 5 : 0, sprintPulse * 4.2) : 5),

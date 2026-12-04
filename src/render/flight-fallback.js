@@ -138,6 +138,8 @@ export function createFallback(canvas, { profile = {} } = {}) {
     roof: imageAsset('frosted-slate'),
     skyline: imageAsset('skyline-glow'),
     deer: imageAsset('reindeer-gaits'),
+    deer24: imageAsset('reindeer-gaits-24'),
+    deer48: imageAsset('reindeer-gaits-48'),
     chase: imageAsset('sleigh-chase'),
     cabin: imageAsset('sleigh-cockpit'),
   };

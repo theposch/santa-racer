@@ -17,12 +17,12 @@ function cruise() {
 test('the first rein input turns the leader immediately and the hull follows the leaders arc', () => {
   const r = run(cruise(), { steer: 0.75 }, 1);
   assert.equal(r.steer, 0.75);
-  assert.ok(r.leadBank > r.bank && r.bank > 0);
-  assert.ok(r.leadHeading > r.heading && r.heading > 0);
-  run(r, { steer: 0.75 }, 7);
+  assert.ok(r.leadBank > 0 && r.bank === 0);
+  assert.ok(r.leadHeading > 0 && Math.abs(r.heading) < 0.001);
+  run(r, { steer: 0.75 }, 12);
   const entryHeading = r.heading;
   run(r, { steer: 0.75 }, 12);
-  assert.ok(r.heading > entryHeading * 1.8, 'holding bank should develop a deeper turn');
+  assert.ok(entryHeading > 0 && r.heading > entryHeading * 1.8, 'holding bank should develop a deeper turn');
   assert.ok(r.towLoad > 0 && r.towLoad <= 1);
 });
 
@@ -40,8 +40,8 @@ test('sleigh travel follows its heading; arcing takes more distance than the str
 });
 
 test('an air-braked carve has more heading change per forward metre and pulls a tighter arc', () => {
-  const open = run(cruise(), { steer: 0.65 }, 18);
-  const brake = run(cruise(), { steer: 0.65, brake: true }, 18);
+  const open = run(cruise(), { steer: 0.65 }, 24);
+  const brake = run(cruise(), { steer: 0.65, brake: true }, 24);
   assert.ok(brake.heading / brake.distance > (open.heading / open.distance) * 1.3);
   assert.ok(brake.speed < open.speed);
 });
@@ -73,8 +73,8 @@ test('the parcel carries the sleigh heading through release, including the outwa
   const r = cruise();
   r.distance = r.targets[0].distance - 250;
   const straight = structuredClone(r);
-  run(r, { steer: 0.7 }, 12);
-  run(straight, {}, 12);
+  run(r, { steer: 0.7 }, 20);
+  run(straight, {}, 20);
   const lateralSeparation = r.aim.impactX - straight.aim.impactX;
   assert.ok(lateralSeparation > (r.lateral - straight.lateral) * 34 + 8);
 });

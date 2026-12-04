@@ -80,11 +80,11 @@ test('all five parcels can reach their roofs under normal steering and pitching 
   const race = fly(60, (race) => {
     const aim = race.aim;
     if (!aim) return {};
-    const dz = aim.target.altitude - race.altitude;
-    const dx = aim.correction;
+    const dz = aim.target.altitude - race.tow.front.altitude;
+    const dx = aim.target.lateral - race.tow.front.lateral;
     return {
       pitch: Math.max(-1, Math.min(1, dz * 4)),
-      steer: Math.max(-1, Math.min(1, dx * 3 - race.bank * 0.55)),
+      steer: Math.max(-1, Math.min(1, dx * 4)),
       drop: aim.ready,
     };
   });

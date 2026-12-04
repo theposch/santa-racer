@@ -3,6 +3,8 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { driverReinEndpoint } from '../src/render/driver-pose.js';
+import { createRace, stepRace } from '../src/domain/rally.js';
+import { courseAttitude } from '../src/domain/tow-geometry.js';
 
 registerHooks({
   resolve(id, ctx, next) {
@@ -84,6 +86,40 @@ test('moving grips and animated skinned harness sockets coincide with leather ro
     }
     for (let i = 1; i < poses.length; i++)
       assert.ok(poses[i - 1].angleTo(poses[i]) > 0.035, 'legs change between maneuvers');
+    // Measure the transformed production animal, with its actual scale, rather
+    // than trusting the formation helper to report the correct world frame.
+    const { createPilotCamera } = await import('../src/render/pilot-camera.js');
+    const pilot = createPilotCamera(),
+      race = createRace();
+    pilot.hull.add(team.group);
+    for (let n = 0; n < 130; n++) stepRace(race, {}, 1 / 60);
+    for (let n = 0; n < 48; n++) {
+      stepRace(race, { steer: n < 15 ? 1 : n < 32 ? -1 : 0, pitch: n < 19 ? 0.35 : -0.42 }, 1 / 60);
+      pilot.update(race, { camera: 'cockpit', time: race.elapsed }, 844, 390);
+      team.update(race, 1 / 60);
+      for (const [offset, rank] of [
+        [0, race.tow.wheel],
+        [2, race.tow.front],
+      ]) {
+        const midpoint = new T.Vector3();
+        for (let j = 0; j < 2; j++) {
+          const object = team.group.getObjectByName('Reindeer ' + (offset + j + 1));
+          midpoint.add(object.localToWorld(new T.Vector3(0, 1.1, 0)));
+          const q = object.getWorldQuaternion(new T.Quaternion());
+          const forward = new T.Vector3(0, 0, -1).applyQuaternion(q);
+          const heading = rank.heading - courseAttitude(rank.d, rank.lateral).courseYaw;
+          assert.ok(
+            Math.abs(Math.atan2(forward.x, -forward.z) - heading) < 0.018,
+            'animal faces its own traced heading',
+          );
+        }
+        midpoint.multiplyScalar(0.5);
+        assert.ok(
+          midpoint.distanceTo(new T.Vector3(rank.x, rank.y, -rank.d)) < 0.075,
+          'torsos stay on tracked rank through countersteer',
+        );
+      }
+    }
   } finally {
     team.dispose();
     URL.revokeObjectURL(uri);

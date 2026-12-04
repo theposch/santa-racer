@@ -100,8 +100,8 @@ export function panel(kind, profile) {
     body =
       '<span class="eyebrow">' +
       icon('gamepad', 17) +
-      ' PILOT CONTROLS</span><h2>FLIGHT CONTROLS</h2><p>Hold a rein to bank the team into a turn. Brake to tighten the arc, then release on the exit. Dive for speed and pull up before the next opening.</p><h3>TOUCH</h3><ul class="split-list">' +
-      controlRow('Bank left/right · climb/dive', 'Drag the left pad') +
+      ' PILOT CONTROLS</span><h2>FLIGHT CONTROLS</h2><p>Steer the lead pair through the opening. The nearer reindeer and your sleigh follow their tracks. Brake for a tighter turn and let the reins out on the exit.</p><h3>TOUCH</h3><ul class="split-list">' +
+      controlRow('Guide the team · climb/dive', 'Drag the left pad') +
       controlRow('Boost, brake, and deliver', 'Right thumb buttons') +
       controlRow('Change view', 'Camera button') +
       '</ul><h3>KEYBOARD</h3><ul class="split-list">' +
