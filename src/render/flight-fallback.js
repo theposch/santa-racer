@@ -8,6 +8,8 @@ import { PRECISION_RADIUS } from '../domain/line-gates.js';
 import { fittedVehicle } from './fallback-vehicle.js';
 import { STAGE } from '../domain/stage.js';
 import {
+  flightX,
+  flightY,
   gateOpening,
   roofGeometry,
   parcelLanding,
@@ -152,7 +154,7 @@ export function createFallback(canvas, { profile = {} } = {}) {
   const pilot = createPilotCamera();
   const team = buildCanvasTeam();
 
-  function render(race, { camera = 'chase', time = race.elapsed, motion = true } = {}) {
+  function render(race, { camera = 'chase', time = race.elapsed, motion = true, rivals = [] } = {}) {
     const view = camera === 'cockpit' ? 'cabin' : 'chase';
     if (!requested.has(view)) {
       requested.add(view);
@@ -221,6 +223,27 @@ export function createFallback(canvas, { profile = {} } = {}) {
       drawBlock(ctx, project, blocks[j], img[atlas], sides[atlas], img.roof, eyeX, eyeY);
     }
     flow.flags(project, race, w, h);
+    // Rival crews are drawn as lit silhouettes with a name plate in this lightweight view.
+    for (const rival of rivals) {
+      const r = rival.race,
+        z = r.distance - race.distance;
+      if (z < 6 || z > 700) continue;
+      const [x, y] = project(flightX(r.distance, r.lateral), flightY(r.distance, r.altitude) + 0.9, r.distance);
+      const size = Math.max(2, (1.5 * lens) / z);
+      ctx.fillStyle = rival.paint;
+      ctx.beginPath();
+      ctx.roundRect(x - size, y - size * 0.55, size * 2, size * 1.1, size * 0.3);
+      ctx.fill();
+      ctx.fillStyle = r.boosting ? '#bfeaff' : '#ffcf8a';
+      ctx.fillRect(x - size * 0.8, y + size * 0.2, size * 0.35, size * 0.3);
+      ctx.fillRect(x + size * 0.45, y + size * 0.2, size * 0.35, size * 0.3);
+      if (size > 2.5) {
+        ctx.font = 'italic 700 ' + Math.max(9, Math.min(15, size * 0.9)) + 'px "Barlow Condensed",Arial,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(rival.name.toUpperCase(), x, y - size * 0.8);
+      }
+    }
     for (const g of gates) {
       const z = g.d - race.distance;
       if (z < 5 || z > 1200) continue;

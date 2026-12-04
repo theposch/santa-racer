@@ -162,7 +162,23 @@ export const PAINTS = [
   { name: 'Glacier', color: '#8ecedc' },
   { name: 'Champagne', color: '#c8a45f' },
   { name: 'Arctic pearl', color: '#e7e9e3' },
+  { name: 'Candy apple', color: '#e0102a' },
+  { name: 'Electric blue', color: '#1554e8' },
+  { name: 'Toxic lime', color: '#7fd61c' },
+  { name: 'Sunset orange', color: '#f26a12' },
+  { name: 'Hot magenta', color: '#d4127e' },
+  { name: 'Royal violet', color: '#5a2d82' },
 ];
+
+// One neon palette lights the underglow tubes, light trails and nitro flames.
+export const NEON = {
+  ice: '#58d0ff',
+  ember: '#ff6a1f',
+  violet: '#b060ff',
+  lime: '#86ff3d',
+  rose: '#ff3f9e',
+  gold: '#ffc02e',
+};
 
 export const FINISHES = {
   trim: [
@@ -180,6 +196,22 @@ export const FINISHES = {
     { id: 'northstar', name: 'Northstar' },
     { id: 'pinstripe', name: 'Pinstripe' },
     { id: 'rally', name: 'Rally' },
+  ],
+  underglow: [
+    { id: 'none', name: 'Off' },
+    { id: 'ice', name: 'Ice blue' },
+    { id: 'ember', name: 'Ember' },
+    { id: 'violet', name: 'Ultraviolet' },
+    { id: 'lime', name: 'Lime' },
+    { id: 'rose', name: 'Hot rose' },
+    { id: 'gold', name: 'Gold' },
+  ],
+  nitro: [
+    { id: 'ice', name: 'Ice blue' },
+    { id: 'ember', name: 'Ember' },
+    { id: 'violet', name: 'Ultraviolet' },
+    { id: 'lime', name: 'Lime' },
+    { id: 'rose', name: 'Hot rose' },
   ],
 };
 

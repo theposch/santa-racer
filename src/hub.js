@@ -78,7 +78,7 @@ export function hub(profile, distance) {
   return (
     '<main class="hub"><section class="hero"><div class="hero-shade"></div><div class="hero-content"><div class="hero-kicker"><span class="stage-badge">' +
     icon('flag', 14) +
-    ' STAGE 01</span><span class="kicker-rule"></span>SOLO TIME TRIAL</div><h1>LONDON<br><em>MIDNIGHT RUN</em></h1><p class="hero-copy">Race the clock over London. Drop presents, earn candy canes, and build your ultimate sleigh.</p><div class="hero-stats">' +
+    ' STAGE 01</span><span class="kicker-rule"></span>STREET RACE · 4 SLEIGHS</div><h1>LONDON<br><em>MIDNIGHT RUN</em></h1><p class="hero-copy">Race three rival crews across London. Drift for nitro, slipstream past, and pimp your sleigh with neon and afterburners.</p><div class="hero-stats">' +
     meta('route', 'DISTANCE', distance + ' KM') +
     meta('clock', 'DURATION', '3–4 MIN') +
     meta('gift', 'DELIVERIES', '5 DROPS') +

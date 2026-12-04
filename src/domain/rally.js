@@ -124,6 +124,8 @@ export function finishSummary(race) {
   const medalReward = { gold: 60, silver: 40, bronze: 20, finish: 0 }[medal];
   const baseReward = 120;
   const deliveryReward = race.delivered * 20;
+  const position = race.finalPosition ?? null;
+  const placeReward = { 1: 100, 2: 50, 3: 20 }[position] ?? 0;
   return {
     id: race.id,
     time,
@@ -137,6 +139,9 @@ export function finishSummary(race) {
     baseReward,
     deliveryReward,
     medalReward,
-    reward: baseReward + deliveryReward + medalReward,
+    position,
+    field: race.fieldSize ?? null,
+    placeReward,
+    reward: baseReward + deliveryReward + medalReward + placeReward,
   };
 }

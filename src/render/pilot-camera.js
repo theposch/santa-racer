@@ -3,6 +3,15 @@ import * as T from '/santa-racer/vendor/three.module.js';
 import { flightY } from './course.js';
 import { viewMotion } from './speed-cues.js';
 
+// Rival sleighs use the same hull frame as the player's rig.
+export function placeHull(hull, state, feel = viewMotion(state, false, true)) {
+  const { x, courseYaw, curveRoll } = courseAttitude(state.distance, state.lateral);
+  hull.position.set(x, flightY(state.distance, state.altitude), -state.distance);
+  hull.rotation.set(feel.pitch, courseYaw + feel.slipYaw, feel.roll - curveRoll, 'YXZ');
+  hull.updateWorldMatrix(true, false);
+  return courseYaw;
+}
+
 // The hull frame, the driver's eye and the camera projection are shared by both
 // renderers. In particular the camera never swings outside the cockpit on a bank.
 export function createPilotCamera(hull = new T.Object3D()) {
@@ -43,14 +52,20 @@ export function createPilotCamera(hull = new T.Object3D()) {
       // In a dive the tow team drops behind the driver's silhouette. Raise the
       // chase boom smoothly with nose-down attitude to keep the collars visible.
       const descent = T.MathUtils.smoothstep(-feel.pitch, 0.035, 0.255);
-      arm.set(feel.eyeSide, 2.52 + feel.pullback * 0.15 + 1.95 * descent, 3.6 + feel.pullback);
+      arm.set(feel.eyeSide, 2.72 + feel.pullback * 0.2 + 2.1 * descent, 4.15 + feel.pullback);
 
       arm.applyAxisAngle(up, courseYaw + feel.slipYaw * 0.69);
       if (changed) eyeOffset.copy(arm);
-      else eyeOffset.lerp(arm, 1 - Math.exp(-delta * 8));
+      else eyeOffset.lerp(arm, 1 - Math.exp(-delta * 6.5));
       aim.set(0, 1.25 + feel.liftLook * 4.5 - 0.48 * descent, -6.6).applyAxisAngle(up, sightYaw);
     }
     camera.position.copy(eyeOffset).add(hull.position);
+    if (feel.shake > 0) {
+      // Airframe buffet: two incommensurate sines per axis, never a random jump.
+      const k = feel.shake;
+      camera.position.x += k * (Math.sin(t * 53.1) + 0.6 * Math.sin(t * 91.7));
+      camera.position.y += k * (Math.sin(t * 61.3 + 1.7) + 0.5 * Math.sin(t * 113.9));
+    }
     camera.up.copy(up);
     camera.lookAt(aim.add(hull.position));
     camera.rotateZ(feel.cameraRoll - (motion ? curveRoll * 0.3 : 0));
