@@ -2,9 +2,13 @@
 
 A solo, 14 km sleigh rally through a stylized London. The stage has five optional parcel drops, three timed splits, a persistent workshop, and two flight cameras. All game assets are served from the same origin.
 
+[Play Christmas Rush](https://theposch.github.io/santa-racer/)
+
 ## Run locally
 
 Use Node 22 or newer. Run `npm run build`, then `python3 -m http.server 3000 --directory dist` and open `http://localhost:3000`. The static build and domain tests use Node's standard library.
+
+GitHub Pages serves the root of the `gh-pages` branch. To prepare an update, run `SITE_BASE_PATH=/santa-racer/ npm run build` and publish the contents of `dist/` with an empty `.nojekyll` file at the branch root.
 
 ## Controls
 
