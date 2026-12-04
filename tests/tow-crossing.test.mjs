@@ -84,7 +84,7 @@ test('countersteering clears the inside line until the lead rank touches the lef
   for (const line of [FLIGHT_LINES[1], FLIGHT_LINES[12]]) {
     const clean = probe(line, -0.06, 0.53, -0.22);
     assert.equal(clean.r.lastFlightLine.result, 'fast', line.name);
-    const clipped = probe(line, -0.1, 0.53, -0.22);
+    const clipped = probe(line, -0.115, 0.53, -0.22);
     assert.equal(clipped.r.lastFlightLine.result, 'graze', line.name);
     assert.equal(clipped.r.lastFlightLine.postX, line.fast.x - line.fast.halfWidth);
     assert.ok(Math.abs(clipped.expected.x - clipped.r.lastFlightLine.postX) < 1.64);

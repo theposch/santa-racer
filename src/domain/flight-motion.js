@@ -76,7 +76,11 @@ function changeAirspeed(race, dt) {
   const inducedDrag = (error * 15 + Math.abs(race.bank) * 13) * stats.turnDrag;
   let trimSpeed = stats.topSpeed - Math.min(32, inducedDrag);
   if (race.boosting) trimSpeed += stats.boostSpeed;
-  if (race.braking) {
+  // A rival's wake tows the team along: tuck in close behind to slingshot past.
+  trimSpeed += 30 * (race.draft ?? 0);
+  if (race.drifting) {
+    trimSpeed *= 0.9;
+  } else if (race.braking) {
     trimSpeed *= 0.5;
     race.lineSurgeUntil = 0;
   } else {
@@ -88,7 +92,7 @@ function changeAirspeed(race, dt) {
   // Only real vertical travel exchanges altitude for airspeed. The return to
   // trim speed is gradual enough to carry dive speed through the next turn.
   const acceleration = race.boosting ? 1.52 * stats.boostSpeed : stats.acceleration;
-  const deceleration = race.braking ? 162 : 58;
+  const deceleration = race.drifting ? 34 : race.braking ? 162 : 58;
   const errorSpeed = trimSpeed - race.speed;
   const trimRate = race.braking || race.boosting ? 10 : errorSpeed < 0 ? 1.4 : 3.2;
   const thrust = clamp(errorSpeed * trimRate, -deceleration, acceleration);
@@ -115,9 +119,31 @@ function advanceFlight(race, altitude, dt) {
   advanceTow(race, front.d + forwardSpeed * dt, lateral, altitude, dt);
 }
 
+// Air brake plus a committed rein throws the hull into a powerslide. The team
+// keeps pulling, the tail swings wide, and the scrubbed energy charges the nitro.
+function updateDrift(race, input, dt) {
+  const rein = axis(input.steer);
+  const sliding = race.braking && Math.abs(rein) > 0.35 && race.speed > 105;
+  if (sliding && !race.drifting) race.driftStart = race.elapsed;
+  if (!sliding && race.drifting) {
+    const held = race.elapsed - race.driftStart;
+    if (held > 0.45) race.lastDrift = { time: race.elapsed, held, charge: race.driftCharge ?? 0 };
+    race.driftCharge = 0;
+  }
+  race.drifting = sliding;
+  race.drift = damp(race.drift ?? 0, sliding ? Math.sign(rein) : 0, sliding ? 6.5 : 4.2, dt);
+  if (sliding) {
+    const gain = Math.min(100 - race.boost, 13 * Math.abs(race.drift) * dt);
+    race.boost += gain;
+    race.driftCharge = (race.driftCharge ?? 0) + gain;
+  }
+  if (race.draft > 0 && !race.boosting) race.boost = Math.min(100, race.boost + 7 * race.draft * dt);
+}
+
 export function updateMotion(race, input, dt) {
   ensureTowPath(race);
   race.braking = Boolean(input.brake);
+  updateDrift(race, input, dt);
   updateBoost(race, input, dt);
   steerTeam(race, input, dt);
   const altitude = changeHeight(race, input, dt);

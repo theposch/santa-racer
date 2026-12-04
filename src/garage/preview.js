@@ -1,6 +1,7 @@
 import { buildWorkshopScene } from './workshop-scene.js';
 import * as T from '/vendor/three.module.js';
 import { buildSleigh } from '../render/sleigh.js';
+import { buildNitro } from '../render/street-fx.js';
 import { workshopOrbit } from './orbit.js';
 import { fallbackPreview } from './canvas-preview.js';
 
@@ -127,12 +128,16 @@ export function createPreview(host, profile) {
   };
   document.addEventListener('sleigh-material-ready', refresh);
   const orbit = workshopOrbit(canvas);
-  function update(data) {
+  let nitro = null;
+  function update(data, { burn = false } = {}) {
     const old = model;
-    model = buildSleigh(data, { driver: false });
+    model = buildSleigh(data, { driver: false, aura: false });
+    // Fire the afterburners on the stand while a flame colour is being chosen.
+    nitro = burn ? buildNitro(data) : null;
     // Place the actual wear blade on the turntable for every fitted runner profile.
     const bounds = new T.Box3().setFromObject(model);
     model.position.y = 0.0015 - bounds.min.y;
+    if (nitro) model.add(nitro.group);
     room.markDirty();
     scene.add(model);
     renderer.shadowMap.needsUpdate = true;
@@ -154,6 +159,10 @@ export function createPreview(host, profile) {
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
     orbit.apply(cam, Math.max(1, host.clientWidth), Math.max(1, host.clientHeight), dt);
+    if (nitro) {
+      nitro.update({ boosting: true, elapsed: now / 1000 }, dt);
+      dirty = true;
+    }
     const moving =
       renderedPosition.distanceToSquared(cam.position) > 0.000001 ||
       Math.abs(renderedFov - cam.fov) > 0.001;

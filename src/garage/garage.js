@@ -13,7 +13,10 @@ const label = {
   trim: 'Metal trim',
   upholstery: 'Upholstery',
   decal: 'Decals',
+  underglow: 'Underglow',
+  nitro: 'Nitro flame',
 };
+const neonSwatch = (id, name) => [id, name, domain.NEON[id]];
 const finishOptions = {
   trim: [
     ['brass', 'Antique brass', '#b9945c'],
@@ -30,6 +33,22 @@ const finishOptions = {
     ['northstar', 'North star', '#b99762'],
     ['pinstripe', 'Pinstripe', '#ddc389'],
     ['rally', 'Rally stripes', '#eacbb4'],
+  ],
+  underglow: [
+    ['none', 'Lights off', '#2a2e33'],
+    neonSwatch('ice', 'Ice blue'),
+    neonSwatch('ember', 'Ember'),
+    neonSwatch('violet', 'Ultraviolet'),
+    neonSwatch('lime', 'Toxic lime'),
+    neonSwatch('rose', 'Hot rose'),
+    neonSwatch('gold', 'Gold rush'),
+  ],
+  nitro: [
+    neonSwatch('ice', 'Ice blue'),
+    neonSwatch('ember', 'Ember'),
+    neonSwatch('violet', 'Ultraviolet'),
+    neonSwatch('lime', 'Toxic lime'),
+    neonSwatch('rose', 'Hot rose'),
   ],
 };
 export async function mountGarage(host, { profile: initial, onBack, onUpdate, onRace } = {}) {
@@ -52,7 +71,9 @@ export async function mountGarage(host, { profile: initial, onBack, onUpdate, on
     if (finishSlot === 'paint') return { ...profile, paint: finishValue };
     return { ...profile, finishes: { ...profile.finishes, [finishSlot]: finishValue } };
   }
-  const appearanceKey = (vehicle) => JSON.stringify([vehicle.equipped, vehicle.paint, vehicle.finishes]);
+  const burning = () => mode === 'customize' && finishSlot === 'nitro';
+  const appearanceKey = (vehicle) =>
+    JSON.stringify([vehicle.equipped, vehicle.paint, vehicle.finishes, burning()]);
   let displayedAppearance = appearanceKey(profile);
   function update(redrawModel = true) {
     if (!alive) return;
@@ -60,7 +81,7 @@ export async function mountGarage(host, { profile: initial, onBack, onUpdate, on
       stats = domain.resolveStats(hypothetical);
     const nextAppearance = appearanceKey(hypothetical);
     if (redrawModel && nextAppearance !== displayedAppearance) {
-      preview.update(hypothetical);
+      preview.update(hypothetical, { burn: burning() });
       displayedAppearance = nextAppearance;
     }
     $('[data-wallet]').textContent = profile.candies.toLocaleString();
@@ -82,7 +103,7 @@ export async function mountGarage(host, { profile: initial, onBack, onUpdate, on
           '</button>',
       )
       .join('');
-    const slots = mode === 'performance' ? domain.SLOTS : ['paint', 'trim', 'upholstery', 'decal'];
+    const slots = mode === 'performance' ? domain.SLOTS : ['paint', 'underglow', 'nitro', 'trim', 'upholstery', 'decal'];
     $('.gr-options').innerHTML = slots
       .map(
         (id) =>

@@ -10,6 +10,7 @@ import { addModularKit } from './sleigh-kits.js';
 import { addStern, addCargo } from './sleigh-tail.js';
 import { addDriver } from './sleigh-driver.js';
 import { addCoachwork, addSeat, addLantern } from './sleigh-coachwork.js';
+import { addUnderglow } from './street-fx.js';
 
 function addBody(g, m) {
   addFloorAndBodyFrame(g, m);
@@ -24,7 +25,7 @@ function addBody(g, m) {
 }
 export function buildSleigh(
   profile = {},
-  { cockpit = false, driver = true, batch = true, animatedDriver = false } = {},
+  { cockpit = false, driver = true, batch = true, animatedDriver = false, aura = true } = {},
 ) {
   const g = new T.Group();
   g.name = 'Alpine-S01';
@@ -79,5 +80,6 @@ export function buildSleigh(
   attachArms?.(assembled);
   addDashboardNeedles(assembled);
   if (batch) lightLanterns(assembled);
+  if (!cockpit) addUnderglow(assembled, finishes, { aura });
   return assembled;
 }

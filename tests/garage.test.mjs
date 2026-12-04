@@ -68,7 +68,13 @@ test('cosmetic finishes survive storage without changing performance or charging
   const store = createMemoryStore();
   const garage = createGarage(store);
   const before = await garage.loadProfile();
-  assert.deepEqual(before.finishes, { trim: 'brass', upholstery: 'oxblood', decal: 'none' });
+  assert.deepEqual(before.finishes, {
+    trim: 'brass',
+    upholstery: 'oxblood',
+    decal: 'none',
+    underglow: 'none',
+    nitro: 'ice',
+  });
   await garage.setFinish('trim', 'silver');
   await garage.setFinish('decal', 'northstar');
   await assert.rejects(garage.setFinish('decal', 'unlisted'));
