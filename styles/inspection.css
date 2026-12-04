@@ -1,0 +1,60 @@
+.gr-orbit button.gr-inspect {
+  border-left: 1px solid #ffffff5c;
+  padding: 6px 9px;
+  font:
+    italic 800 15px/1 'Barlow Condensed',
+    sans-serif;
+  color: #ffd282;
+}
+.gr-zoom {
+  display: none;
+}
+.gr-inspecting .gr-zoom {
+  display: block;
+}
+.gr-inspecting .gr-top,
+.gr-inspecting .gr-spec,
+.gr-inspecting .gr-dock {
+  display: none;
+}
+.gr-inspecting .gr-orbit {
+  bottom: max(20px, env(safe-area-inset-bottom));
+  padding: 4px 9px;
+  background: #101317dd;
+}
+.gr-inspecting:before {
+  background: none;
+}
+@media (pointer: coarse) {
+  .gr-orbit button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+.gr-gauge em {
+  font-style: normal;
+  font-size: 11px;
+  margin-right: 3px;
+}
+.gr-gain {
+  color: #79e7b1;
+}
+.gr-loss {
+  color: #ffb08f;
+}
+/* Keep the camera controls in the upper-right safe area above the parts tray. */
+.garage:not(.gr-inspecting) .gr-orbit {
+  bottom: auto;
+  top: 17%;
+  z-index: 2;
+}
+@media (orientation: portrait) and (max-width: 680px) {
+  .garage:not(.gr-inspecting) .gr-orbit {
+    top: 112px;
+    right: 3%;
+    gap: 2px;
+  }
+  .garage:not(.gr-inspecting) .gr-orbit span {
+    display: none;
+  }
+}

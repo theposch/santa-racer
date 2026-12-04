@@ -1,0 +1,14 @@
+{
+  "name": "christmas-rush",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.mjs tests/*.js",
+    "build": "node scripts/build.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
+    "test:workshop": "node scripts/test-workshop.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
