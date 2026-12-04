@@ -1,4 +1,4 @@
-import { flightX, flightY, roofGeometry, laneWidthAt } from './course.js';
+import { flightX, flightY, roofGeometry } from './course.js';
 
 export function updateAim(race) {
   const index = race.targets.findIndex((target) => target.status === 'pending' && !target.released);
@@ -18,11 +18,10 @@ export function updateAim(race) {
   const flightTime = flight + race.stats.releaseDelay;
   const impactDistance = race.distance + race.forwardSpeed * flightTime;
   const meters = target.distance - race.distance;
-  const slope = (flightX(race.distance + 2, race.lateral) - flightX(race.distance - 2, race.lateral)) / 4;
-  const impactX =
-    startX +
-    slope * (impactDistance - race.distance) +
-    race.lateralSpeed * laneWidthAt(race.distance) * flightTime;
+  // A parcel keeps the sleigh's lane and sideways drift, so it follows the course
+  // round a bend: lined up over the roof's lane means a hit.
+  const lane = Math.max(-1.2, Math.min(1.2, race.lateral + race.lateralSpeed * flightTime));
+  const impactX = flightX(impactDistance, lane);
   const aligned = Math.abs(impactX - roof.x) <= roof.halfWidth - 0.5;
   const correction = (flightX(impactDistance, target.lateral) - impactX) / 34;
   const ready = aligned && Math.abs(impactDistance - target.distance) <= roof.halfLength - 0.5;

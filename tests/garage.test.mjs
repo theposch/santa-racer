@@ -48,7 +48,6 @@ test('settling a result twice awards it once and stores comparative splits', asy
   const profile = await garage.loadProfile();
   assert.ok(profile.candies >= 120);
   assert.equal(profile.runs, 1);
-  assert.ok(race.penalties > 0);
   assert.equal(profile.bestTime, stageClock(race));
   assert.equal(profile.bestSplits.length, race.splits.length);
 });

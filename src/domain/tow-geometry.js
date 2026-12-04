@@ -34,10 +34,10 @@ export function hullAttitude(state) {
   // The hull rolls onto its inside runner like an aircraft in a coordinated turn.
   // In a powerslide the tail steps out and the nose points into the bend.
   return {
-    slipYaw: -heading - drift * 0.36,
+    slipYaw: -heading - drift * 0.24,
     towAngle: clamp((state.leadHeading ?? heading) - heading, -0.65, 0.65),
     pitch,
-    roll: -bank * 0.7 - drift * 0.12,
+    roll: -bank * 0.55 - drift * 0.1,
   };
 }
 

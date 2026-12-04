@@ -12,8 +12,9 @@ export function viewMotion(state, cockpit, motionEnabled) {
   // the team visibly crosses it before the hull and its camera follow.
   const { slipYaw, towAngle, pitch, roll } = hullAttitude(state);
   // A powerslide swings the hull; the pilot keeps looking down the flown path.
-  const slide = (state.drift ?? 0) * 0.36;
-  const lookYaw = cockpit ? slipYaw + slide * 0.8 : (slipYaw + slide) * 0.72 - slide * 0.35;
+  const slide = (state.drift ?? 0) * 0.24;
+  // The chase camera keeps its eye on the course ahead; the sleigh yaws within the frame.
+  const lookYaw = cockpit ? slipYaw + slide * 0.8 : (slipYaw + slide) * 0.42;
   const sprintPulse = limit(((state.lineSurgeUntil ?? 0) - (state.elapsed ?? 0)) / 1.5, 0, 1);
   return {
     slipYaw,
@@ -22,9 +23,10 @@ export function viewMotion(state, cockpit, motionEnabled) {
     roll,
     pitch,
     liftLook: pitch * (cockpit ? 0.69 : 0.48),
-    cameraRoll: motionEnabled ? -bank * (cockpit ? 0.115 : 0.19) - (cockpit ? 0 : 0.05 * (state.drift ?? 0)) : 0,
+    cameraRoll: motionEnabled ? -bank * (cockpit ? 0.09 : 0.075) : 0,
     // The chase boom swings to the outside of a bend so the banked hull shows its flank.
-    eyeSide: motionEnabled && !cockpit ? -bank * 0.46 - (state.drift ?? 0) * 0.25 : 0,
+    // It trails a sideways move, so the sleigh visibly slides across the frame first.
+    eyeSide: motionEnabled && !cockpit ? limit(-(state.strafe ?? bank * 30) * 0.019, -0.62, 0.62) : 0,
     fov:
       (cockpit ? 67 : 60) +
       (motionEnabled
@@ -34,7 +36,7 @@ export function viewMotion(state, cockpit, motionEnabled) {
     // Buffet belongs to the chase boom alone; the cockpit eye stays bolted to the seat.
     shake:
       motionEnabled && !cockpit
-        ? (state.boosting ? 0.026 : 0) + 0.02 * Math.abs(state.drift ?? 0) + 0.05 * limit((speed - 262) / 90, 0, 1)
+        ? (state.boosting ? 0.012 : 0) + 0.01 * Math.abs(state.drift ?? 0)
         : 0,
     rush: motionEnabled ? limit((speed - 120) / 240, 0, 1) : 0,
     streak: motionEnabled ? fraction : 0,

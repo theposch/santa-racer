@@ -225,7 +225,7 @@ export function buildTrail(scene, color, { samples = 44, reach = 0.9, gain = 1 }
       history[0].heat = heat;
       for (let i = 0; i < samples; i++) {
         const entry = history[Math.min(i, history.length - 1)];
-        const fade = i >= history.length ? 0 : entry.heat * (1 - i / samples) ** 1.6;
+        const fade = i >= history.length ? 0 : entry.heat * (1 - i / samples) ** 2.2;
         for (let side = 0; side < 2; side++) {
           const o = (side * samples * 2 + i * 2) * 3;
           for (let k = 0; k < 6; k++) position[o + k] = entry.p[side * 6 + k];
@@ -348,7 +348,7 @@ export function buildRivals(scene, specs, { buildSleigh, buildTeam, placeHull, u
     rig.add(sleigh, team.group, nitro.group, tag);
     rig.visible = false;
     scene.add(rig);
-    return { spec, rig, team, nitro, tag, trail: buildTrail(scene, color), controls: { bank: 0, brakePressure: 0 } };
+    return { spec, rig, team, nitro, tag, trail: buildTrail(scene, color, { samples: 22, gain: 0.7 }), controls: { bank: 0, brakePressure: 0 } };
   });
   return {
     ready: Promise.all(crews.map((crew) => crew.team.ready)),

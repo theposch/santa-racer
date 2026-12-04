@@ -80,8 +80,8 @@ test('all five parcels can reach their roofs under normal steering and pitching 
   const race = fly(60, (race) => {
     const aim = race.aim;
     if (!aim) return {};
-    const dz = aim.target.altitude - race.tow.front.altitude;
-    const dx = aim.target.lateral - race.tow.front.lateral;
+    const dz = aim.target.altitude - race.altitude;
+    const dx = aim.target.lateral - race.lateral;
     return {
       pitch: Math.max(-1, Math.min(1, dz * 4)),
       steer: Math.max(-1, Math.min(1, dx * 4)),
@@ -92,15 +92,14 @@ test('all five parcels can reach their roofs under normal steering and pitching 
   assert.equal(finishSummary(race).deliveryReward, 100);
 });
 
-test('a missed timing gate causes exactly one two-second recovery and next gate remains valid', () => {
+test('flying wide of a timing ring still records the split, with no penalty or teleport', () => {
   const race = createRace(defaultProfile());
   race.distance = STAGE.splits[0].distance - 0.1;
-  race.lateral = 1;
+  race.lateral = 0.9;
   race.speed = 320;
   stepRace(race, {}, 1 / 60);
   assert.equal(race.splits.length, 1);
-  assert.equal(race.penalties, 2);
-  stepRace(race, {}, 0.1);
-  assert.equal(race.splits.length, 1);
-  assert.equal(race.penalties, 2);
+  assert.equal(race.penalties, 0);
+  assert.ok(race.lateral > 0.85, 'the pilot keeps the line they chose');
+  assert.ok(race.speed > 300);
 });

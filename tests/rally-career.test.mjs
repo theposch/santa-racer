@@ -14,7 +14,7 @@ import { stageGates } from '../src/domain/course.js';
 
 function courierInputs(race) {
   const { aim } = race;
-  const leaders = race.tow.front;
+  const leaders = { d: race.distance, lateral: race.lateral, altitude: race.altitude };
   const approachingRoof = aim && aim.meters < 470;
   const line = FLIGHT_LINES[race.flightLineIndex];
   const gateInSight = !approachingRoof && line && line.distance - leaders.d < 230;
@@ -59,7 +59,7 @@ test('skilled stock courier earns gold, five delivery bonuses and an upgrade at 
   assert.deepEqual(race.flightLines, replay.flightLines);
   assert.equal(race.delivered, 5);
   assert.equal(replay.delivered, 5);
-  assert.equal(race.penalties, race.flightLines.miss * 1.25, 'no timing gate recoveries');
+  assert.equal(race.penalties, 0, 'nothing on the course adds time');
   const result = finishSummary(race);
   assert.equal(result.medal, 'gold');
   assert.equal(result.reward, 280);

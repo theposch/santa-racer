@@ -54,9 +54,9 @@ export function createPilotCamera(hull = new T.Object3D()) {
       const descent = T.MathUtils.smoothstep(-feel.pitch, 0.035, 0.255);
       arm.set(feel.eyeSide, 2.72 + feel.pullback * 0.2 + 2.1 * descent, 4.15 + feel.pullback);
 
-      arm.applyAxisAngle(up, courseYaw + feel.slipYaw * 0.69);
+      arm.applyAxisAngle(up, courseYaw + feel.slipYaw * 0.4);
       if (changed) eyeOffset.copy(arm);
-      else eyeOffset.lerp(arm, 1 - Math.exp(-delta * 6.5));
+      else eyeOffset.lerp(arm, 1 - Math.exp(-delta * 7.5));
       aim.set(0, 1.25 + feel.liftLook * 4.5 - 0.48 * descent, -6.6).applyAxisAngle(up, sightYaw);
     }
     camera.position.copy(eyeOffset).add(hull.position);
