@@ -93,14 +93,14 @@ export function panel(kind, profile) {
           (s) => '<li><span>' + s.name + '</span><b>' + (s.distance / 1000).toFixed(1) + ' KM</b></li>',
         )
         .join('') +
-      '<li><span>Canary Wharf finish</span><b>14.0 KM</b></li></ul><p>Fly through the center marks on the gold gates to recharge boost. Deliver to five rooftops for extra candy canes.</p><button data-action="race" class="primary-button">' +
+      '<li><span>Canary Wharf finish</span><b>14.0 KM</b></li></ul><p>Thread the amber pylons for a sprint exit or take the wider blue opening. Bypassing both adds 1.25 seconds. Five rooftop deliveries carry a candy-cane bonus.</p><button data-action="race" class="primary-button">' +
       icon('play', 16) +
       'START STAGE</button>';
   if (kind === 'controls')
     body =
       '<span class="eyebrow">' +
       icon('gamepad', 17) +
-      ' PILOT CONTROLS</span><h2>FLIGHT CONTROLS</h2><p>Forward thrust is automatic. Steer through the center marks to earn boost, then hold boost on the straights. Release a present when the delivery indicator lights up.</p><h3>TOUCH</h3><ul class="split-list">' +
+      ' PILOT CONTROLS</span><h2>FLIGHT CONTROLS</h2><p>Hold a rein to bank the team into a turn. Brake to tighten the arc, then release on the exit. Dive for speed and pull up before the next opening.</p><h3>TOUCH</h3><ul class="split-list">' +
       controlRow('Bank left/right · climb/dive', 'Drag the left pad') +
       controlRow('Boost, brake, and deliver', 'Right thumb buttons') +
       controlRow('Change view', 'Camera button') +

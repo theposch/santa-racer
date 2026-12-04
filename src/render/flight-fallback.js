@@ -1,12 +1,13 @@
-import { viewMotion } from './speed-cues.js';
+import { FLIGHT_LINES } from '../domain/flight-lines.js';
+import { canvasFlightLines } from './canvas-flight-lines.js';
+import { createPilotCamera } from './pilot-camera.js';
+import { buildCanvasTeam } from './canvas-team.js';
 import { canvasSlipstream } from './canvas-slipstream.js';
 import { buildCanvasFrontage, mapQuadTexture } from './canvas-frontage.js';
 import { PRECISION_RADIUS } from '../domain/line-gates.js';
 import { fittedVehicle } from './fallback-vehicle.js';
 import { STAGE } from '../domain/stage.js';
 import {
-  flightX,
-  flightY,
   gateOpening,
   roofGeometry,
   parcelLanding,
@@ -126,67 +127,6 @@ function drawBlock(ctx, project, block, atlas, sideAtlas, roof, eyeX, eyeY) {
   }
 }
 
-function drawTeam(ctx, images, w, h, race, cockpit, feel, motion) {
-  const { deer, chase, cabin } = images,
-    center = w * 0.5 + race.bank * w * (cockpit ? 0.008 : 0.038);
-  const size = Math.min(w, h * 2.4);
-  const runners = [];
-  for (let rank = 0; rank < 2; rank++)
-    for (let s of [-1, 1]) {
-      const left =
-        center -
-        feel.slipYaw * w * (rank ? 0.18 : 0.095) +
-        s * size * (cockpit ? (rank ? 0.056 : 0.084) : rank ? 0.038 : 0.054);
-      const y =
-        h * ((cockpit ? (rank ? 0.52 : 0.6) : rank ? 0.48 : 0.55) - feel.pitch * (rank ? 0.45 : 0.23));
-      const sizeY = h * (cockpit ? (rank ? 0.23 : 0.33) : rank ? 0.14 : 0.2);
-      runners.push({ x: left, y, h: sizeY, rank, side: s });
-    }
-  ctx.save();
-  ctx.translate(center, h * 0.65);
-  ctx.rotate(race.bank * (cockpit ? 0.075 : 0.2));
-  ctx.translate(-center, -h * 0.65);
-  for (const a of [...runners].reverse()) {
-    const phase = race.elapsed * (race.boosting ? 9 : 6.3) + (a.side > 0 ? 2 : 0) + a.rank * 2;
-    const bob = Math.sin(phase) * a.h * (motion ? 0.016 : 0.006),
-      amp = a.h * 0.8;
-    const destY = a.y + bob - a.h * 0.5;
-    for (const strap of [-1, 1]) {
-      const sx = a.x + strap * amp * 0.15,
-        sy = destY + a.h * 0.53;
-      const tx = center + a.side * size * (cockpit ? 0.16 : 0.06) + strap * amp * 0.11,
-        ty = h * (cockpit ? 0.91 : 0.73);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo((sx + tx) / 2, sy + (ty - sy) * 0.6, tx, ty);
-      ctx.strokeStyle = '#6c4d35';
-      ctx.lineWidth = Math.max(1, size * 0.0018);
-      ctx.stroke();
-    }
-    if (available(deer)) {
-      const sw = deer.naturalWidth / 6;
-      ctx.drawImage(
-        deer,
-        (Math.floor(phase) % 6) * sw,
-        0,
-        sw,
-        deer.naturalHeight,
-        a.x - amp / 2,
-        destY,
-        amp,
-        a.h,
-      );
-    }
-  }
-  const vehicle = cockpit ? cabin : chase;
-  if (vehicle instanceof HTMLCanvasElement || available(vehicle)) {
-    let cw = cockpit ? size * 0.86 : Math.min(size * 0.46, h * 0.73) * (1.065 - feel.pullback * 0.09),
-      ch = (cw * (vehicle.naturalHeight || vehicle.height)) / (vehicle.naturalWidth || vehicle.width);
-    ctx.drawImage(vehicle, center - cw / 2, (cockpit ? h + ch * 0.18 : h * 0.97) - ch, cw, ch);
-  }
-  ctx.restore();
-}
-
 export function createFallback(canvas, { profile = {} } = {}) {
   const requested = new Set();
   let disposed = false;
@@ -197,18 +137,18 @@ export function createFallback(canvas, { profile = {} } = {}) {
     fronts: imageAsset('riverfront-atlas'),
     roof: imageAsset('frosted-slate'),
     skyline: imageAsset('skyline-glow'),
-    deer: imageAsset('reindeer-stride'),
+    deer: imageAsset('reindeer-gaits'),
     chase: imageAsset('sleigh-chase'),
     cabin: imageAsset('sleigh-cockpit'),
   };
   const sides = { faces: shadeFronts(img.faces), fronts: shadeFronts(img.fronts) };
   const blocks = generateBlocks();
   const gates = stageGates();
+  const drawChallenges = canvasFlightLines(FLIGHT_LINES);
   const fronts = buildCanvasFrontage(),
     flow = canvasSlipstream(ctx);
-  let fov = 0,
-    lastView = null,
-    lastFrame = 0;
+  const pilot = createPilotCamera();
+  const team = buildCanvasTeam();
 
   function render(race, { camera = 'chase', time = race.elapsed, motion = true } = {}) {
     const view = camera === 'cockpit' ? 'cabin' : 'chase';
@@ -229,27 +169,17 @@ export function createFallback(canvas, { profile = {} } = {}) {
       canvas.width = w;
       canvas.height = h;
     }
-    const first = camera === 'cockpit',
-      feel = viewMotion(race, first, motion);
-    const eyeX = flightX(race.distance, race.lateral) + feel.eyeSide,
-      eyeY = flightY(race.distance, race.altitude) + (first ? 1.49 : 2.5);
-    const slope = (flightX(race.distance + 15) - flightX(race.distance - 15)) / 30;
-    const heading = Math.tan(Math.atan(slope) - feel.slipYaw * (first ? 0.63 : 0.4));
-    const horizon = h * ((first ? 0.415 : 0.39) + feel.pitch * (motion ? 0.62 : 0.18));
-    if (lastView !== camera) fov = feel.fov;
-    else fov += (feel.fov - fov) * (1 - Math.exp(-Math.max(0, Math.min(0.15, time - lastFrame)) * 6));
-    lastView = camera;
-    lastFrame = time;
-    const lens = (h * 0.6) / Math.tan((fov * Math.PI) / 360);
-    const project = (x, y, d) => {
-      const z = Math.max(0.05, d - race.distance);
-      return [w * 0.5 + ((x - eyeX) / z - heading) * lens, horizon + ((eyeY - y) * lens) / z];
-    };
+    const first = camera === 'cockpit';
+    const { feel, bearing, slope, roll } = pilot.update(race, { camera, time, motion }, w, h);
+    const { x: eyeX, y: eyeY } = pilot.camera.position;
+    const heading = Math.tan(bearing);
+    const lens = h / (2 * Math.tan((pilot.camera.fov * Math.PI) / 360));
+    const horizon = h * 0.5 + slope * lens;
+    const project = pilot.courseProjector(w, h);
     ctx.save();
-    ctx.translate(w / 2, horizon);
-    ctx.rotate(feel.cameraRoll);
-    ctx.scale(1.08, 1.08);
-    ctx.translate(-w / 2, -horizon);
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(roll);
+    ctx.translate(-w * 0.5, -h * 0.5);
     ctx.fillStyle = '#132239';
     ctx.fillRect(-w, -h, w * 3, h * 3);
     if (available(img.horizon)) {
@@ -313,6 +243,7 @@ export function createFallback(canvas, { profile = {} } = {}) {
         }
       }
     }
+    drawChallenges(ctx, project, race);
     for (const target of race.targets) {
       const z = target.distance - race.distance;
       if (z < 8 || z > 650 || target.status !== 'pending') continue;
@@ -360,7 +291,7 @@ export function createFallback(canvas, { profile = {} } = {}) {
     }
     flow.flakes(race, feel, w, h, horizon, lens);
     ctx.restore();
-    drawTeam(ctx, img, w, h, race, first, feel, motion);
+    team.draw(ctx, img, pilot, race, first, w, h);
   }
   return {
     render,

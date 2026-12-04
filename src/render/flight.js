@@ -1,10 +1,9 @@
 import { createStageResolution } from './stage-resolution.js';
-import { viewMotion } from './speed-cues.js';
+import { createPilotCamera } from './pilot-camera.js';
 import { buildCourseLights, buildSlipstream } from './course-lights.js';
 import { isSoftwareGPU } from './flight-gpu.js';
 import { updateDashboardNeedles } from './sleigh-dashboard.js';
 import * as T from '/vendor/three.module.js';
-import { courseX, flightX, flightY } from './course.js';
 import { atmosphere } from './atmosphere.js';
 import { buildCity } from './city.js';
 import { createFinishPass } from './finish-pass.js';
@@ -14,6 +13,8 @@ import { riverfront } from './riverfront.js';
 import { buildLandmarks } from './landmarks.js';
 import { courseMarkers } from './markers.js';
 import { buildSleigh } from './sleigh.js';
+import { updateDriverControls } from './driver-pose.js';
+import { updateDriverPose } from './sleigh-driver.js';
 import { buildTeam } from './team.js';
 
 function rigBoost(profile) {
@@ -82,7 +83,7 @@ function threeRenderer(canvas, { profile, settings }, gl) {
   const scene = new T.Scene();
   scene.background = new T.Color('#293e5c');
   scene.fog = new T.FogExp2('#354158', 0.00135);
-  const camera = new T.PerspectiveCamera(62, 1, 0.16, 2350);
+
   const sky = atmosphere(scene, renderer),
     city = buildCity(scene, settings?.quality),
     landmarks = buildLandmarks(scene),
@@ -91,81 +92,35 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     architecture = skylineArchitecture(scene),
     trees = plantPlaneTrees(scene, settings?.quality);
   const rig = new T.Group(),
-    chase = buildSleigh(profile),
-    cockpit = buildSleigh(profile, { cockpit: true }),
+    chase = buildSleigh(profile, { animatedDriver: true }),
+    cockpit = buildSleigh(profile, { cockpit: true, animatedDriver: true }),
     team = buildTeam(),
     boost = rigBoost(profile);
   const courseLights = buildCourseLights(scene),
     slipstream = buildSlipstream(scene);
   rig.add(chase, cockpit, team.group, boost.group);
   scene.add(rig);
-  const target = new T.Vector3(),
-    eye = new T.Vector3(),
-    smoothedEye = new T.Vector3();
+  const view = createPilotCamera(rig),
+    camera = view.camera;
   const viewport = new T.Vector2();
-  let lastTime = null,
-    lastView = '',
-    fov = 62;
+  const driverControls = { bank: 0, brakePressure: 0 };
   const render = (state, opts = {}) => {
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight;
     const ratio = resolution.sample(opts.frameMs);
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.getSize(viewport);
-    if (viewport.x !== w || viewport.y !== h) {
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
-    const t = opts.time ?? state.elapsed,
-      dt = lastTime === null ? 0 : Math.min(0.1, Math.max(0, t - lastTime));
-    lastTime = t;
-    const d = state.distance,
-      first = opts.camera === 'cockpit',
-      reduced = opts.motion === false;
-    const yaw = -Math.atan((courseX(d + 10) - courseX(d - 10)) / 20);
-    const feel = viewMotion(state, first, !reduced);
-    const turnSlope = (courseX(d + 15) - 2 * courseX(d) + courseX(d - 15)) / 225;
-    const curveRoll = T.MathUtils.clamp(turnSlope * 40, -0.18, 0.18);
-    rig.position.set(flightX(d, state.lateral), flightY(d, state.altitude), -d);
-    rig.rotation.order = 'YXZ';
-    rig.rotation.set(
-      feel.pitch + (reduced ? 0 : 0.009 * Math.sin(t * 2)),
-      yaw + feel.slipYaw,
-      feel.roll - curveRoll,
-      'YXZ',
-    );
-    rig.updateMatrixWorld(true);
+    if (viewport.x !== w || viewport.y !== h) renderer.setSize(w, h, false);
+    const { feel, courseYaw, delta } = view.update(state, opts, w, h);
+    const first = opts.camera === 'cockpit',
+      d = state.distance;
     chase.visible = !first;
     cockpit.visible = first;
     if (first) updateDashboardNeedles(cockpit, state);
-    team.update(state, dt);
+    updateDriverControls(state, delta, driverControls);
+    updateDriverPose(first ? cockpit : chase, driverControls);
+    team.update(state, delta, driverControls);
     boost.update(state);
-    const steerViewYaw = yaw + feel.slipYaw * (first ? 0.63 : 0.4);
-    if (first) {
-      eye.set(0, 1.49, 0.16);
-      target.set(0, 0.02 + feel.pitch * (reduced ? 2.8 : 6.8), -12);
-    } else {
-      // Follow the sprung hull through a bend, leaving the upcoming gate in view.
-      eye.set(feel.eyeSide, 2.48 + (reduced ? 0 : feel.pullback * 0.16), 3.42 + feel.pullback);
-      target.set(0, 1.25 + feel.pitch * (reduced ? 1 : 3), -6.4);
-    }
-    eye.applyAxisAngle(T.Object3D.DEFAULT_UP, first ? yaw + feel.slipYaw : yaw);
-    target.applyAxisAngle(T.Object3D.DEFAULT_UP, steerViewYaw).add(rig.position);
-    if (!reduced) eye.y += 0.012 * Math.sin(t * 2.4);
-    if (lastView !== opts.camera || dt === 0) smoothedEye.copy(eye);
-    else smoothedEye.lerp(eye, 1 - Math.exp(-dt * (first ? 30 : 10)));
-    camera.position.copy(smoothedEye).add(rig.position);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(target);
-    camera.rotateZ(feel.cameraRoll - (reduced ? 0 : curveRoll * 0.32));
-    const desiredFov = feel.fov;
-    fov = T.MathUtils.lerp(fov, desiredFov, lastView === opts.camera ? 1 - Math.exp(-dt * 5) : 1);
-    if (Math.abs(fov - camera.fov) > 0.015) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
-    lastView = opts.camera;
     city.update(d);
     quays.update(d);
     architecture.update(d);
@@ -173,7 +128,7 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     landmarks.update(d);
     markers.update(state);
     courseLights.update(d);
-    slipstream.update(state, camera, yaw, feel);
+    slipstream.update(state, camera, courseYaw, feel);
     sky.update(camera, state);
     pass.draw(scene, camera);
   };

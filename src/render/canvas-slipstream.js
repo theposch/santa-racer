@@ -51,11 +51,14 @@ export function canvasSlipstream(ctx) {
     }
     ctx.restore();
   }
+  let firstGuide = 0;
   function flags(project, race, w, h) {
-    let i = Math.max(0, Math.floor((race.distance - 35) / 47) * 2);
-    const last = Math.min(guides.length, i + 30);
+    const cutoff = race.distance + 1.6;
+    while (firstGuide < guides.length && guides[firstGuide].d < cutoff) firstGuide++;
+    while (firstGuide > 0 && guides[firstGuide - 1].d >= cutoff) firstGuide--;
+    const last = Math.min(guides.length, firstGuide + 30);
     // Reverse painter order as nearby gate poles overlap distant ones.
-    for (i = last - 1; i >= Math.max(0, last - 30); i--) {
+    for (let i = last - 1; i >= firstGuide; i--) {
       const p = guides[i],
         ahead = p.d - race.distance;
       if (ahead < 1.6 || ahead > 565) continue;

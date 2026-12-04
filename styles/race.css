@@ -123,3 +123,15 @@
 }
 .cr-stick.is-held {border-color:var(--race-accent);background:#0b171f80}
 .cr-stick.is-held span {background:#ffcb568c;border-color:#ffdf95}
+
+.cr-note[data-kind="fork"] {border-left-color:#ffbf47;background:rgba(26,23,16,.9)}
+.cr-note[data-kind="fast"] {border-left-color:#79e6bf}
+.cr-note[data-kind="fast"] i,.cr-note[data-kind="fast"] .cr-cap {color:#9aefcc}
+.cr-note[data-kind="graze"] {border-left-color:#f29464}
+.cr-note[data-kind="graze"] i,.cr-note[data-kind="graze"] .cr-cap {color:#ffad7d}
+.cr-note[data-kind="wide"] {border-left-color:#badbe8}
+.cr-note[data-kind="wide"] i,.cr-note[data-kind="wide"] .cr-cap {color:#badbe8}
+.cr-note[data-kind="fork"] [data-nav] {color:#ffe1a8}
+.cr-note[data-kind="fork"] .cr-wide-choice {color:#b6e5ff}
+.cr-note[data-kind="bypass"] {border-left-color:#f29464}
+.cr-note[data-kind="bypass"] i,.cr-note[data-kind="bypass"] .cr-cap {color:#ffad7d}

@@ -51,3 +51,30 @@ test('guides give frequent spatial references on either side of the racing line'
   assert.ok(tags.every((t) => Number.isFinite(t.x + t.y + t.d) && t.y > 0));
   assert.ok(tags.some((t) => t.side === -1) && tags.some((t) => t.side === 1));
 });
+
+test('the hull keeps its physical heading while the lead team starts a reversal', () => {
+  const turn = viewMotion(
+    { ...base, heading: 0.22, leadHeading: -0.28, bank: 0.49, leadBank: -0.55, lateralSpeed: 0 },
+    false,
+    true,
+  );
+  assert.equal(turn.slipYaw, -0.22);
+  assert.ok(turn.towAngle < -0.4);
+  assert.ok(turn.lookYaw > turn.slipYaw);
+});
+test('actual climb velocity pitches the model even with the stick released', () => {
+  const up = viewMotion({ ...base, pitch: 0, climbRate: 6.8, speed: 228 }, true, false);
+  assert.ok(up.pitch > 0.06);
+  assert.equal(up.cameraRoll, 0);
+});
+test('sprint exit adds a short lens kick on both cameras while reduced motion holds focal length', () => {
+  const crossing = { ...base, lineSurgeUntil: base.elapsed + 1.5 };
+  for (const first of [true, false]) {
+    assert.ok(viewMotion(crossing, first, true).fov > viewMotion(base, first, true).fov + 2);
+    assert.equal(viewMotion(crossing, first, false).fov, viewMotion(base, first, false).fov);
+    assert.equal(
+      viewMotion({ ...crossing, elapsed: base.elapsed + 2 }, first, true).fov,
+      viewMotion(base, first, true).fov,
+    );
+  }
+});

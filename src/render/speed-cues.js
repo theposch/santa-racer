@@ -1,5 +1,7 @@
+import {hullAttitude} from '../domain/tow-geometry.js';
 import { flightY, gateX, random } from './course.js';
 import { STAGE } from '../domain/stage.js';
+import { nearFlightLine } from '../domain/flight-line-layout.js';
 
 const limit = (v, min, max) => Math.min(max, Math.max(min, v));
 export function viewMotion(state, cockpit, motionEnabled) {
@@ -8,18 +10,21 @@ export function viewMotion(state, cockpit, motionEnabled) {
     bank = state.bank ?? 0;
   // The vehicle points into its actual velocity. The camera anticipates only part
   // of the slip angle so the pilot can still see the sleigh move across the course.
-  const slipYaw = limit(
-    -Math.atan2((state.lateralSpeed ?? bank * 0.82) * 34, Math.max(24, speed / 3.6)),
-    -0.42,
-    0.42,
-  );
+  const {slipYaw,towAngle,pitch,roll}=hullAttitude(state);
+  const lookYaw = slipYaw * (cockpit ? 0.93 : 0.62) - towAngle * (cockpit ? 0.13 : 0.22);
+  const sprintPulse = limit(((state.lineSurgeUntil ?? 0) - (state.elapsed ?? 0)) / 1.5, 0, 1);
   return {
     slipYaw,
-    roll: -bank * 0.49,
-    pitch: (state.pitch ?? 0) * 0.14 + (state.boosting ? 0.016 : 0) - (state.braking ? 0.032 : 0),
-    cameraRoll: motionEnabled ? -bank * (cockpit ? 0.096 : 0.13) : 0,
-    eyeSide: motionEnabled && !cockpit ? -bank * 0.44 : 0,
-    fov: (cockpit ? 67 : 58) + (motionEnabled ? fraction * 10 + (state.boosting ? 5 : 0) : 5),
+    lookYaw,
+    towAngle,
+    roll,
+    pitch,
+    liftLook: pitch * (cockpit ? 0.69 : 0.48),
+    cameraRoll: motionEnabled ? -bank * (cockpit ? 0.115 : 0.135) : 0,
+    eyeSide: motionEnabled && !cockpit ? -bank * 0.34 - towAngle * 0.6 : 0,
+    fov:
+      (cockpit ? 67 : 58) +
+      (motionEnabled ? fraction * 10 + Math.max(state.boosting ? 5 : 0, sprintPulse * 4.2) : 5),
     pullback: motionEnabled ? fraction * 0.52 + (state.boosting ? 0.32 : 0) : 0.26,
     streak: motionEnabled ? fraction : 0,
   };
@@ -30,6 +35,7 @@ export function viewMotion(state, cockpit, motionEnabled) {
 export function guideLights() {
   const markers = [];
   for (let d = 35; d < STAGE.length; d += 47) {
+    if (nearFlightLine(d, 85)) continue;
     const x = gateX(d),
       y = flightY(d, 0.4);
     const apex = (Math.sin(d / 290) + Math.sin(d / 1150)) * 0.7;

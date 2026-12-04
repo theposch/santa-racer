@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stageClock } from '../src/domain/stage.js';
 import {
   createGarage,
   createMemoryStore,
@@ -47,7 +48,8 @@ test('settling a result twice awards it once and stores comparative splits', asy
   const profile = await garage.loadProfile();
   assert.ok(profile.candies >= 120);
   assert.equal(profile.runs, 1);
-  assert.equal(profile.bestTime, race.elapsed);
+  assert.ok(race.penalties > 0);
+  assert.equal(profile.bestTime, stageClock(race));
   assert.equal(profile.bestSplits.length, race.splits.length);
 });
 test('legacy profiles preserve earnings and paint; unknown upgrades resolve to stock', () => {
@@ -86,8 +88,8 @@ test('stock and tuned personal bests survive independently when a different buil
   const tuned = createRace(await garage.equipPart('quickstart'));
   while (!tuned.finished) stepRace(tuned, {}, 1 / 20);
   const profile = await garage.settleRace(tuned);
-  assert.equal(profile.stockBestTime, stock.elapsed);
-  assert.equal(profile.bestTime, tuned.elapsed);
+  assert.equal(profile.stockBestTime, stageClock(stock));
+  assert.equal(profile.bestTime, stageClock(tuned));
   assert.equal(profile.buildBests.length, 2);
 });
 
@@ -104,5 +106,5 @@ test('returning to an earlier build compares splits to that build’s record', a
   const again = createRace(restored);
   assert.deepEqual(again.referenceSplits, stock.splits);
   assert.notDeepEqual(again.referenceSplits, tuned.splits);
-  assert.equal(again.referenceTime, stock.elapsed);
+  assert.equal(again.referenceTime, stageClock(stock));
 });

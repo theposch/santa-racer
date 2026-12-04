@@ -1,5 +1,6 @@
 import {createRace, stepRace, finishSummary, settleRace, saveSettings} from '../domain/index.js';
 import {createFlightRenderer} from '../render/flight.js';
+import {FLIGHT_LINES} from '../domain/flight-lines.js';
 import {createInputs} from './input.js';
 import {makeStageAudio} from './audio.js';
 import {raceMarkup, createHud, pausePanel, resultsPanel} from './hud.js';
@@ -14,7 +15,7 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
   let sound = settings.sound ?? !settings.muted, motion = settings.motion ?? !settings.reducedMotion;
   function persistPreference(patch) { saveSettings(patch).then(onUpdate).catch(() => {}); }
   const audio = makeStageAudio(sound);
-  const hud = createHud(root);
+  const hud = createHud(root,FLIGHT_LINES);
   const events = new AbortController();
   const listener = {signal: events.signal};
   const previousBest = profile?.bestTime ?? null;

@@ -1,4 +1,6 @@
 import * as T from '/vendor/three.module.js';
+import { FLIGHT_LINES } from '../domain/flight-lines.js';
+import { createFlightLineMarkers } from './flight-line-markers.js';
 import { STAGE } from '../domain/stage.js';
 import { PRECISION_RADIUS } from '../domain/line-gates.js';
 import { gateOpening, roofGeometry, parcelLanding, stageGates } from './course.js';
@@ -117,6 +119,7 @@ function pad(target) {
   return { g, sprite, ring };
 }
 export function courseMarkers(scene) {
+  const challenge = createFlightLineMarkers(scene, FLIGHT_LINES);
   const brackets = precisionBrackets();
   const gates = stageGates().map(({ d, split }) => gate(d, split, brackets));
   gates.forEach((x) => scene.add(x));
@@ -136,6 +139,7 @@ export function courseMarkers(scene) {
   scene.add(reticle);
   return {
     update(state) {
+      challenge.update(state);
       for (const g of gates) {
         const delta = -g.position.z - state.distance;
         g.visible = delta > -14 && delta < 1150;

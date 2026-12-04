@@ -1,10 +1,11 @@
 import { flightX, flightY, inGate } from './course.js';
 import { getBuildRecord, resolveStats } from './catalog.js';
-import { STAGE, medalForTime, routeCenter } from './stage.js';
+import { STAGE, BYPASS_PENALTY, medalForTime, routeCenter, stageClock } from './stage.js';
 import { updateAim, tickParcel } from './parcel.js';
 
 import { updateMotion } from './flight-motion.js';
 import { initializeLineGates, tickLineGates } from './line-gates.js';
+import { initializeFlightLines, tickFlightLines } from './flight-lines.js';
 
 const dt = 1 / 60;
 
@@ -18,8 +19,15 @@ export function createRace(profile = {}) {
     length: STAGE.length,
     progress: 0,
     speed: 80,
+    forwardSpeed: 80 / 3.6,
     lateral: 0,
     altitude: 0.42,
+    steer: 0,
+    leadBank: 0,
+    leadHeading: 0,
+    heading: 0,
+    towLoad: 0.24,
+    climbRate: 0,
     bank: 0,
     pitch: 0,
     braking: false,
@@ -47,6 +55,7 @@ export function createRace(profile = {}) {
     cleanSector: true,
   };
   initializeLineGates(race);
+  initializeFlightLines(race);
   updateAim(race);
   return race;
 }
@@ -70,16 +79,19 @@ function tickStage(race) {
       )
     ) {
       race.penalties += 2;
-      race.elapsed += 2;
       race.lateral = gateCenter;
       race.altitude = 0.4;
       race.speed *= 0.68;
+      race.heading = 0;
+      race.leadHeading = 0;
+      race.lateralSpeed = 0;
       race.lastRecovery = race.elapsed;
       race.cleanSector = false;
     }
     const reference =
       race.referenceSplits[index]?.time ?? (STAGE.medals.silver * split.distance) / race.length;
-    race.splits.push({ ...split, time: race.elapsed, delta: race.elapsed - reference });
+    const officialTime = stageClock(race);
+    race.splits.push({ ...split, time: officialTime, delta: officialTime - reference });
     if (race.cleanSector) race.boost = Math.min(100, race.boost + 18);
     race.cleanSector = true;
   }
@@ -96,6 +108,7 @@ export function stepRace(race, input = {}, seconds = 0) {
     const { distance, lateral, altitude } = race;
     updateMotion(race, input, dt);
     tickLineGates(race, distance, lateral, altitude);
+    tickFlightLines(race, distance, lateral, altitude);
     tickStage(race);
     tickParcel(race, race.dropQueued);
     race.dropQueued = false;
@@ -106,18 +119,21 @@ export function stepRace(race, input = {}, seconds = 0) {
 
 export function finishSummary(race) {
   if (!race.finished) throw new Error('Finish the stage to collect rewards.');
-  const medal = medalForTime(race.elapsed);
+  const time = stageClock(race);
+  const medal = medalForTime(time);
   const medalReward = { gold: 60, silver: 40, bronze: 20, finish: 0 }[medal];
   const baseReward = 120;
   const deliveryReward = race.delivered * 20;
   return {
     id: race.id,
-    time: race.elapsed,
+    time,
     medal,
     delivered: race.delivered,
     splits: race.splits.map((s) => ({ ...s })),
     build: { ...race.build },
     penalties: race.penalties,
+    linePenalty: race.flightLines.miss * BYPASS_PENALTY,
+    flightLines: { ...race.flightLines },
     baseReward,
     deliveryReward,
     medalReward,

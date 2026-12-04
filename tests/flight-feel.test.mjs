@@ -14,7 +14,7 @@ test('full stick initiates a lane change within 200ms, small stick preserves fin
   const full = fly(stock(), { steer: 1 }, 12);
   const small = fly(stock(), { steer: 0.25 }, 12);
   assert.ok(full.bank > 0.86 && full.bank <= 1);
-  assert.ok(full.lateral > 0.13 && full.lateral < 0.28);
+  assert.ok(full.lateral > 0.025 && full.lateral < 0.08);
   assert.ok(small.lateral > full.lateral * 0.1 && small.lateral < full.lateral * 0.3);
 });
 
@@ -27,6 +27,9 @@ test('countersteer reverses the bank within four physics ticks; releasing limits
   const reverse = fly(stock(), { steer: 1 }, 30);
   fly(reverse, { steer: -1 }, 4);
   assert.ok(reverse.bank < 0);
+  // Momentum carries the hull briefly along the previous arc after the team leans back.
+  assert.ok(reverse.lateralSpeed > 0);
+  fly(reverse, { steer: -1 }, 7);
   assert.ok(reverse.lateralSpeed < 0);
 });
 

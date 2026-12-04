@@ -12,7 +12,12 @@ function fly(frameRate, control = () => ({})) {
 }
 
 test('stock rally completes in 3–4 minutes with identical results at 30 and 60 Hz', () => {
-  const inputs = (r) => ({ boost: r.distance > 4000 && r.distance < 4700 });
+  // Use the same input timeline on both renderers. Checking a distance trigger
+  // once per rendered frame would deliver a genuinely different boost command.
+  const inputs = (r) => {
+    const tick = Math.round(r.elapsed * 60);
+    return { boost: tick >= 3600 && tick < 3720 };
+  };
   const slow = fly(30, inputs);
   const fast = fly(60, inputs);
   assert.equal(slow.elapsed, fast.elapsed);

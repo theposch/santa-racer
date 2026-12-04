@@ -1,4 +1,5 @@
 import { STAGE, routeCenter } from './stage.js';
+import { nearFlightLine } from './flight-line-layout.js';
 
 export const laneWidth = 34;
 export const river = (d) => 142 * Math.sin(d / 490) + 96 * Math.sin(d / 1190) + 34 * Math.sin(d / 245);
@@ -30,11 +31,12 @@ export function courseX(d) {
   }
   return x;
 }
-function laneWidthAt(d) {
+export function laneWidthAt(d) {
   return laneWidth - 12 * pulse(d, 11200, 170);
 }
 export function groundClearance(d) {
-  return 14 + 23 * pulse(d, 6700, 1100) + 28 * pulse(d, 9000, 1400) + 6 * Math.sin(d / 840);
+  const riverSkim = 13 * pulse(d, 635, 158) + 8 * pulse(d, 2480, 170);
+  return 14 + 23 * pulse(d, 6700, 1100) + 28 * pulse(d, 9000, 1400) + 6 * Math.sin(d / 840) - riverSkim;
 }
 export function flightX(d, lateral = 0) {
   return courseX(d) + lateral * laneWidthAt(d);
@@ -77,7 +79,10 @@ export function parcelLanding(drop, fraction) {
   return {
     x: drop.startX + (drop.impactX - drop.startX) * f,
     distance: drop.distance + (drop.impactDistance - drop.distance) * f,
-    y: drop.startY + (drop.endY - drop.startY) * f * f,
+    y:
+      drop.startY +
+      (drop.endY - drop.startY) * f * f +
+      drop.verticalSpeed * (drop.arrival - drop.time) * f * (1 - f),
   };
 }
 
@@ -85,6 +90,7 @@ export function stageGates() {
   const gates = STAGE.splits.map((split) => ({ d: split.distance, split: true }));
   gates.push({ d: STAGE.length, split: true });
   for (let d = 140; d < STAGE.length; d += d < 1300 ? 225 : 372) {
+    if (nearFlightLine(d, 105)) continue;
     if (gates.some((gate) => gate.split && Math.abs(gate.d - d) < 240)) continue;
     gates.push({ d, split: false });
   }

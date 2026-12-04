@@ -1,14 +1,17 @@
-// The steady sound uses two oscillators and a single loop of air noise. Its two
-// filtered bands separate the broad wind from the narrower vibration of the runners.
+import { flightCues } from './flight-cues.js';
+import { teamPose } from '../render/team-pose.js';
+// The wind, runners and moving leather share one looping noise source.
+const boundingGaits = new Set(['Launch', 'Stride', 'Boost']);
+
 export function flightSound(ctx, master) {
-  function channel(source, type, frequency, resonance) {
+  function channel(source, type, frequency, resonance, output = master) {
     const filter = ctx.createBiquadFilter();
     filter.type = type;
     filter.frequency.value = frequency;
     filter.Q.value = resonance;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    source.connect(filter).connect(gain).connect(master);
+    source.connect(filter).connect(gain).connect(output);
     return { filter, gain };
   }
   const drive = ctx.createOscillator();
@@ -25,67 +28,43 @@ export function flightSound(ctx, master) {
   air.loop = true;
   const wind = channel(air, 'lowpass', 320, 0.6);
   const runners = channel(air, 'bandpass', 940, 2.9);
+  const pan = ctx.createStereoPanner?.();
+  if (pan) pan.connect(master);
+  const harness = channel(air, 'bandpass', 740, 3.8, pan ?? master);
+  const cues = flightCues(ctx, master, noise, pan ?? master),
+    pose = {};
   drive.start();
   harmonic.start();
   air.start();
 
-  const voices = new Set();
-  let priorBoost = false,
-    nextMix = 0;
-  function burst(ignite) {
-    const t = ctx.currentTime;
-    // A pressure crack and short descending turbine tone make ignition legible
-    // on phone speakers; a narrower, softer hiss marks the end of the burn.
-    const puff = ctx.createBufferSource(),
-      sweep = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-    puff.buffer = noise;
-    sweep.type = 'bandpass';
-    sweep.Q.value = ignite ? 1.1 : 2.1;
-    sweep.frequency.setValueAtTime(ignite ? 520 : 2300, t);
-    sweep.frequency.exponentialRampToValueAtTime(ignite ? 3700 : 610, t + (ignite ? 0.16 : 0.24));
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(ignite ? 0.51 : 0.22, t + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + (ignite ? 0.24 : 0.3));
-    puff.connect(sweep).connect(gain).connect(master);
-    voices.add(puff);
-    puff.onended = () => {
-      voices.delete(puff);
-      puff.disconnect();
-      sweep.disconnect();
-      gain.disconnect();
-    };
-    puff.start(t);
-    puff.stop(t + 0.32);
-    if (!ignite) return;
-    const knock = ctx.createOscillator(),
-      level = ctx.createGain();
-    knock.type = 'triangle';
-    knock.frequency.setValueAtTime(212, t);
-    knock.frequency.exponentialRampToValueAtTime(66, t + 0.17);
-    level.gain.setValueAtTime(0.0001, t);
-    level.gain.exponentialRampToValueAtTime(0.23, t + 0.008);
-    level.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    knock.connect(level).connect(master);
-    voices.add(knock);
-    knock.onended = () => {
-      voices.delete(knock);
-      knock.disconnect();
-      level.disconnect();
-    };
-    knock.start(t);
-    knock.stop(t + 0.22);
-  }
+  let nextMix = 0;
   const slew = (param, value, time = 0.1) => param.setTargetAtTime(value, ctx.currentTime, time);
   function frame(state) {
     const boost = !!state.boosting;
-    const changed = priorBoost !== null && boost !== priorBoost;
-    if (changed) burst(boost);
-    priorBoost = boost;
+    const changed = cues.frame(state);
     if (!changed && ctx.currentTime < nextMix) return;
     nextMix = ctx.currentTime + 0.05;
     const speed = Math.min(1.4, Math.max(0, state.speed / 300));
     const corner = Math.min(1, Math.abs(state.bank || 0));
+    const team = teamPose(state, 2, pose);
+    const load = team.tension;
+    const dive = Math.max(0, Math.min(1, -(state.climbRate ?? 0) / 18));
+    const rein = state.steer ?? 0;
+    const yawLag = Math.min(1, Math.abs((state.leadHeading ?? 0) - (state.heading ?? 0)) / 0.38);
+    if (pan) slew(pan.pan, (team.tensionRight - team.tensionLeft) * 1.12, 0.055);
+    // In the launch and bounding strides, the harness flutters twice with slightly
+    // unequal pulses as shoulders gather and extend. Its quieter bed continues in a glide.
+    const bounding = boundingGaits.has(team.gait);
+    const phase = team.phase * Math.PI * 2;
+    const gather = bounding
+      ? Math.max(0, Math.cos(phase)) ** 3 + 0.51 * Math.max(0, Math.cos(phase - 2.8)) ** 4
+      : 0;
+    slew(harness.filter.frequency, 520 + load * 650 + yawLag * 270, 0.08);
+    slew(
+      harness.gain.gain,
+      (0.014 + 0.032 * load + 0.055 * gather) * (load + Math.abs(rein) * 0.4 + yawLag * 0.48),
+      0.045,
+    );
     const tunedDrive = state.build?.drive && state.build.drive !== 'stock-drive';
     const rev = 48 + speed * 65 + (boost ? 14 : 0);
     slew(drive.frequency, rev, 0.075);
@@ -93,17 +72,16 @@ export function flightSound(ctx, master) {
     slew(engine.gain.gain, 0.025 + 0.038 * speed + (boost ? 0.037 : 0));
     slew(engine.filter.frequency, 180 + 170 * speed + (boost ? 240 : 0));
     slew(whine.gain.gain, (tunedDrive ? 0.016 : 0.006) + speed * 0.011 + (boost ? 0.033 : 0));
-    slew(wind.filter.frequency, 300 + 2100 * speed ** 1.5 + (boost ? 850 : 0), 0.17);
-    slew(wind.gain.gain, 0.03 + 0.125 * speed ** 1.35 + (boost ? 0.095 : 0), 0.12);
+    slew(wind.filter.frequency, 300 + 2100 * speed ** 1.5 + dive * 690 + (boost ? 850 : 0), 0.17);
+    slew(wind.gain.gain, 0.03 + 0.125 * speed ** 1.35 + dive * 0.05 + (boost ? 0.095 : 0), 0.12);
     slew(runners.filter.frequency, 680 + speed * 1020 + corner * 250, 0.12);
     const tremor = 0.82 + 0.18 * Math.sin(ctx.currentTime * (14 + speed * 8));
     slew(runners.gain.gain, (0.017 + 0.04 * speed + 0.11 * corner * speed) * tremor, 0.06);
   }
   function idle() {
-    priorBoost = null;
+    cues.idle();
     nextMix = 0;
-    for (const source of voices) source.stop();
-    for (const ch of [engine, whine, wind, runners]) slew(ch.gain.gain, 0, 0.035);
+    for (const ch of [engine, whine, wind, runners, harness]) slew(ch.gain.gain, 0, 0.035);
   }
   return { frame, idle };
 }

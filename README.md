@@ -10,7 +10,7 @@ Use Node 22 or newer. Run `npm run build`, then `python3 -m http.server 3000 --d
 
 Use the left touch pad or arrow/WASD keys to steer and change altitude. Use Shift to boost, Space to brake, E to release a parcel, C to switch view, and Escape to pause. On phones, the action buttons remain under the right thumb. Settings and career progress live in IndexedDB on the playing device.
 
-Aim between the four center marks on a gold guide gate to refill up to 16% of the boost tank. Air braking tightens a turn. Release it on the exit and use the next straight to spend your boost.
+Hold a rein to bank the leaders and pull the sleigh through a turn. Air braking tightens the arc. Diving trades altitude for speed. At the 20 marked forks, clear the amber sprint opening for an exit surge or fly the wider blue opening to carry your current speed. A pylon graze scrubs airspeed. Bypassing both openings adds 1.25 seconds to the official time. Centering an ordinary guide ring replenishes up to 16% of the boost tank.
 
 ## Development
 

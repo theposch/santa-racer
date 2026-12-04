@@ -1,6 +1,15 @@
 import * as T from '/vendor/three.module.js';
-import { oval, mat, tube, box, mesh, rings } from './sleigh-mesh.js';
-import { textureFile, texturedMaterial, curve, skinPatch } from './sleigh-surfaces.js';
+import { oval, mat, tube, rings } from './sleigh-mesh.js';
+import { batchStatic } from './batch-static.js';
+import {
+  DRIVER_SHOULDER,
+  DRIVER_ELBOW,
+  REIN_GRIP,
+  reinPull,
+  elbowAngle,
+  shoulderAngle,
+} from './driver-pose.js';
+import { texturedMaterial, curve, skinPatch } from './sleigh-surfaces.js';
 
 function paddedLimb(group, material, start, end, radius, width) {
   const a = new T.Vector3(...start),
@@ -238,7 +247,37 @@ function addGloves(group, m, s) {
   );
   strap.name = 'Leather-bound rein grip';
 }
-export function addDriver(g, cockpit) {
+function makeHingedArm(s, shoulder, elbow, upper, forearm) {
+  const upperJoint = new T.Group();
+  upperJoint.name = s < 0 ? 'Left shoulder' : 'Right shoulder';
+  upperJoint.position.set(...shoulder);
+  const lowerJoint = new T.Group();
+  lowerJoint.name = s < 0 ? 'Left elbow' : 'Right elbow';
+  lowerJoint.position.set(...elbow).sub(upperJoint.position);
+  // Bake each section once in the shared material coordinate system. Cuff, glove
+  // stitching and fingers then follow the same elbow rotation as the sleeve.
+  batchStatic(upper).position.copy(upperJoint.position).negate();
+  batchStatic(forearm).position.set(-elbow[0], -elbow[1], -elbow[2]);
+  const socket = new T.Object3D();
+  socket.name = s < 0 ? 'Left rein grip' : 'Right rein grip';
+  socket.position.set(s * REIN_GRIP[0] - elbow[0], REIN_GRIP[1] - elbow[1], REIN_GRIP[2] - elbow[2]);
+  lowerJoint.add(forearm, socket);
+  upperJoint.add(upper, lowerJoint);
+  return { side: s, upperJoint, lowerJoint };
+}
+
+const flightArms = new WeakMap();
+export function updateDriverPose(sleigh, controls) {
+  const arms = flightArms.get(sleigh);
+  if (!arms) return;
+  for (const { side, upperJoint, lowerJoint } of arms) {
+    const pull = reinPull(controls, side);
+    upperJoint.rotation.x = shoulderAngle(pull);
+    lowerJoint.rotation.x = elbowAngle(pull);
+  }
+}
+
+export function addDriver(g, cockpit, animated = false) {
   const driver = new T.Group();
   driver.name = 'Driver';
   g.add(driver);
@@ -258,19 +297,36 @@ export function addDriver(g, cockpit) {
     coat(driver, m);
     head(driver, m);
   }
+  const arms = [];
   for (const s of [-1, 1]) {
-    const shoulder = [s * 0.25, 1.35, 0.065],
-      elbow = [s * 0.414, 1.112, -0.083],
+    const shoulder = [s * DRIVER_SHOULDER[0], DRIVER_SHOULDER[1], DRIVER_SHOULDER[2]],
+      elbow = [s * DRIVER_ELBOW[0], DRIVER_ELBOW[1], DRIVER_ELBOW[2]],
       wrist = [s * 0.39, 1.1, -0.33];
-    paddedLimb(driver, m.red, shoulder, elbow, 0.107, 0.105);
-    paddedLimb(driver, m.red, elbow, wrist, 0.09, 0.083);
-    oval(driver, m.red, elbow, [0.088, 0.09, 0.088]);
+    const upper = animated ? new T.Group() : driver,
+      forearm = animated ? new T.Group() : driver;
+    // From Santa's eye the upper sleeves are behind the near plane. Omit
+    // their inside surface at the bottom corners of the cockpit view.
+    if (!cockpit || !animated) {
+      paddedLimb(upper, m.red, shoulder, elbow, 0.107, 0.105);
+      oval(upper, m.red, elbow, [0.088, 0.09, 0.088]);
+      tube(
+        upper,
+        m.darkRed,
+        [
+          [s * 0.345, 1.331, 0.127],
+          [s * 0.38, 1.25, 0.052],
+          [s * 0.47, 1.145, -0.068],
+        ],
+        0.004,
+        8,
+        5,
+      );
+    }
+    paddedLimb(forearm, m.red, elbow, wrist, 0.09, 0.083);
     tube(
-      driver,
+      forearm,
       m.darkRed,
       [
-        [s * 0.345, 1.331, 0.127],
-        [s * 0.38, 1.25, 0.052],
         [s * 0.47, 1.145, -0.068],
         [s * 0.46, 1.127, -0.18],
         [s * 0.422, 1.13, -0.303],
@@ -279,8 +335,12 @@ export function addDriver(g, cockpit) {
       13,
       5,
     );
-    oval(driver, m.fur, wrist, [0.091, 0.079, 0.06], 18);
-    addGloves(driver, m, s);
+    oval(forearm, m.fur, wrist, [0.091, 0.079, 0.06], 18);
+    addGloves(forearm, m, s);
+    if (animated) {
+      arms.push(makeHingedArm(s, shoulder, elbow, upper, forearm));
+      continue;
+    }
     tube(
       driver,
       m.leather,
@@ -295,4 +355,11 @@ export function addDriver(g, cockpit) {
       6,
     );
   }
+  // The hull batch owns all static body geometry. Articulated arms join after
+  // that batch so the main sleigh still draws by material.
+  return (assembled) => {
+    if (!arms.length) return;
+    flightArms.set(assembled, arms);
+    for (const { upperJoint } of arms) assembled.add(upperJoint);
+  };
 }

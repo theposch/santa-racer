@@ -22,7 +22,10 @@ function addBody(g, m) {
   addCoachwork(g, m);
   addDashboard(g, m);
 }
-export function buildSleigh(profile = {}, { cockpit = false, driver = true, batch = true } = {}) {
+export function buildSleigh(
+  profile = {},
+  { cockpit = false, driver = true, batch = true, animatedDriver = false } = {},
+) {
   const g = new T.Group();
   g.name = 'Alpine-S01';
   const eq = profile?.equipped || {};
@@ -71,8 +74,9 @@ export function buildSleigh(profile = {}, { cockpit = false, driver = true, batc
   g.add(body);
   addBody(body, m);
   addLivery(g, m, finishes.decal);
-  if (driver) addDriver(g, cockpit);
+  const attachArms = driver ? addDriver(g, cockpit, animatedDriver) : null;
   const assembled = batch ? batchStatic(g) : g;
+  attachArms?.(assembled);
   addDashboardNeedles(assembled);
   if (batch) lightLanterns(assembled);
   return assembled;

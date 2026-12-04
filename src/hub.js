@@ -1,13 +1,8 @@
 import { icon, brandMark } from './icons.js';
+import { formatTime as formatElapsed } from './format-time.js';
 export function formatTime(time) {
   if (!Number.isFinite(time) || time <= 0) return '—:—.––';
-  return (
-    Math.floor(time / 60) +
-    ':' +
-    String(Math.floor(time) % 60).padStart(2, '0') +
-    '.' +
-    String(Math.floor((time % 1) * 100)).padStart(2, '0')
-  );
+  return formatElapsed(time);
 }
 export const flag =
   '<span class="uk-flag" role="img" aria-label="United Kingdom"></span>';

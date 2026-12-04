@@ -1,4 +1,4 @@
-import { flightX, flightY, roofGeometry } from './course.js';
+import { flightX, flightY, roofGeometry, laneWidthAt } from './course.js';
 
 export function updateAim(race) {
   const index = race.targets.findIndex((target) => target.status === 'pending' && !target.released);
@@ -11,12 +11,18 @@ export function updateAim(race) {
   const startX = flightX(race.distance, race.lateral);
   const startY = flightY(race.distance, race.altitude) + 0.7;
   const dropHeight = Math.max(0.15, startY - roof.y);
-  const flight = Math.sqrt((2 * dropHeight) / 9.81) * race.stats.glide;
+  const verticalSpeed = race.climbRate;
+  const flight =
+    ((verticalSpeed + Math.sqrt(verticalSpeed * verticalSpeed + 2 * 9.81 * dropHeight)) / 9.81) *
+    race.stats.glide;
   const flightTime = flight + race.stats.releaseDelay;
-  const impactDistance = race.distance + (race.speed / 3.6) * flightTime;
+  const impactDistance = race.distance + race.forwardSpeed * flightTime;
   const meters = target.distance - race.distance;
   const slope = (flightX(race.distance + 2, race.lateral) - flightX(race.distance - 2, race.lateral)) / 4;
-  const impactX = startX + slope * (impactDistance - race.distance);
+  const impactX =
+    startX +
+    slope * (impactDistance - race.distance) +
+    race.lateralSpeed * laneWidthAt(race.distance) * flightTime;
   const aligned = Math.abs(impactX - roof.x) <= roof.halfWidth - 0.5;
   const correction = (flightX(impactDistance, target.lateral) - impactX) / 34;
   const ready = aligned && Math.abs(impactDistance - target.distance) <= roof.halfLength - 0.5;
@@ -30,6 +36,7 @@ export function updateAim(race) {
     startY,
     endY: roof.y,
     flightTime,
+    verticalSpeed,
     aligned,
     correction,
     ready,
@@ -47,6 +54,7 @@ export function tickParcel(race, release) {
       altitude: race.altitude,
       impactDistance: aim.impactDistance,
       hit: aim.ready,
+      verticalSpeed: aim.verticalSpeed,
       startX: aim.startX,
       startY: aim.startY,
       endY: aim.endY,

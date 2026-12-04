@@ -1,5 +1,12 @@
-import {STAGE} from '../domain/stage.js';
+import {STAGE,stageClock} from '../domain/stage.js';
+import {courseCall, fastLineRecord} from './course-call.js';
+import {formatTime} from '../format-time.js';
+export {formatTime};
 const paths = {
+  check: '<path d="m4 12 5 5L20 6" stroke-width="2.5"/>',
+  clip: '<path d="m13.5 3-5 8 5 2-4 8m8-13 3-3m-2 8h4"/>',
+  forkLeft: '<path d="M12 21v-5L5 9V4m-3 4 3-4 4 3" stroke-width="2.4"/><path d="m12 16 7-7V5" opacity=".55"/>',
+  forkRight: '<path d="M12 21v-5l7-7V4m-4 3 4-3 3 4" stroke-width="2.4"/><path d="M12 16 5 9V5" opacity=".55"/>',
   straight: '<path d="M12 21V4m-6 6 6-6 6 6"/>',
   right: '<path d="M5 21v-8a5 5 0 0 1 5-5h10m-6-6 6 6-6 6"/>',
   bends: '<path d="M5 21v-3c0-5 13-4 13-9 0-3-4-5-7-5H7m4-3L7 4l4 4"/>',
@@ -19,11 +26,6 @@ const paths = {
 export function icon(key) {
   return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[key]+'</svg>';
 }
-export function formatTime(seconds) {
-  if (!Number.isFinite(seconds)) return '—';
-  const centiseconds = Math.floor(Math.max(0,seconds) * 100 + 0.00001);
-  return Math.floor(centiseconds / 6000) + ':' + String(Math.floor(centiseconds / 100) % 60).padStart(2,'0') + '.' + String(centiseconds % 100).padStart(2,'0');
-}
 export function raceMarkup() {
   return `<section class="cr-race" aria-label="London rally stage">
     <canvas class="cr-flight" aria-label="London sleigh rally in progress"></canvas>
@@ -36,7 +38,7 @@ export function raceMarkup() {
           <button type="button" data-action="pause" aria-label="Pause stage" title="Pause (P)">${icon('pause')}</button>
         </div>
       </div>
-      <div class="cr-note"><i data-nav-icon>${icon('straight')}</i><div><span class="cr-cap">PACE NOTE</span><b data-nav>Follow the river</b></div></div>
+      <div class="cr-note" data-course-note data-kind="nav"><i data-nav-icon>${icon('straight')}</i><div><span class="cr-cap" data-nav-label>PACE NOTE</span><b data-nav>Follow the river</b></div></div>
       <div class="cr-dropstate">${icon('gift')}<span data-delivered>0 / 5</span></div>
       <div data-flash class="cr-flash" aria-live="polite"></div>
       <div class="cr-drop-hint" data-drop-hint hidden></div>
@@ -72,7 +74,7 @@ export function boostMeterLabel(state) {
   }
   return state.boosting ? 'BOOST ACTIVE' : 'BOOST';
 }
-export function createHud(root) {
+export function createHud(root, lines = []) {
   const pick = name => root.querySelector('[data-'+name+']');
   const time = pick('time'), speed = pick('speed'), progress = pick('progress');
   const targetTime = pick('target-time'), boostLabel = pick('boost-label');
@@ -80,7 +82,27 @@ export function createHud(root) {
   const callIcons = ['straight','right','climb','bends','straight','descend'];
   const paceIcon = new Map(STAGE.sections.map((section, i) => [section.call,callIcons[i]]));
   const drop = pick('drop-hint'), flashEl = pick('flash'), count = pick('count');
-  let lastNav = '', messageExpires = 0;
+  const courseNote = pick('course-note'), navLabel = pick('nav-label');
+  let lastIcon = '', messageExpires = 0;
+  function paintPace(state) {
+    const call = courseCall(state, lines);
+    const kind = call?.kind || 'nav';
+    const glyph = call?.icon || paceIcon.get(state.nav) || 'straight';
+    const text = call?.text || state.nav;
+    const label = call?.label || 'PACE NOTE';
+    if (courseNote.dataset.kind !== kind) courseNote.dataset.kind = kind;
+    if (navLabel.textContent !== label) navLabel.textContent = label;
+    if (nav.textContent !== text) {
+      if (kind === 'fork') {
+        const [sprint,wide] = text.split(' · ');
+        const choice = document.createElement('span');
+        choice.className = 'cr-wide-choice';
+        choice.textContent = wide;
+        nav.replaceChildren(sprint + ' · ',choice);
+      } else nav.textContent = text;
+    }
+    if (lastIcon !== glyph) {navIcon.innerHTML = icon(glyph); lastIcon = glyph;}
+  }
   function flash(text, elapsed) {
     flashEl.textContent = text;
     flashEl.classList.add('cr-visible');
@@ -96,7 +118,7 @@ export function createHud(root) {
       if (!targetTime.textContent) {
         targetTime.textContent = state.referenceTime ? 'BEST  ' + formatTime(state.referenceTime) : 'SILVER  ' + formatTime(STAGE.medals.silver);
       }
-      time.textContent = formatTime(state.elapsed);
+      time.textContent = formatTime(stageClock(state));
       const kph = String(Math.round(state.speed)).padStart(3,'0');
       if (speed.textContent !== kph) speed.textContent = kph;
       progress.style.width = (state.progress * 100).toFixed(2)+'%';
@@ -104,11 +126,7 @@ export function createHud(root) {
       const label = boostMeterLabel(state);
       if (boostLabel.textContent !== label) boostLabel.textContent = label;
       charge.classList.toggle('cr-discharging', state.boosting);
-      if (lastNav !== state.nav) {
-        nav.textContent = state.nav;
-        navIcon.innerHTML = icon(paceIcon.get(state.nav) || 'straight');
-        lastNav = state.nav;
-      }
+      paintPace(state);
       const total = state.delivered+' / '+state.targets.length;
       if (deliveries.textContent !== total) deliveries.textContent = total;
       const aim = state.aim;
@@ -137,11 +155,14 @@ export function pausePanel(camera, sound, motion) {
 }
 export function resultsPanel(summary, previousBest) {
   const pb = !previousBest || summary.time < previousBest;
+  const lineRecord = fastLineRecord(summary);
+  const recordRow = lineRecord ? '<div><span>Sprint lines</span><b>'+lineRecord+'</b></div>' : '';
+  const penaltyRow = summary.linePenalty > 0 ? '<div><span>Bypass penalties</span><b>+'+summary.linePenalty.toFixed(2)+' s</b></div>' : '';
   const splitRows = summary.splits.map(s => '<div><span>'+s.name+'</span><b>'+formatTime(s.time)+'</b></div>').join('');
   return `<section class="cr-panel cr-result" role="dialog" aria-modal="true" aria-labelledby="race-result-title">
    <span class="cr-cap"><i></i>STAGE COMPLETE</span><h2 id="race-result-title">London results.</h2>
    <div class="cr-result-time"><strong>${formatTime(summary.time)}</strong><b>${(summary.medal || 'FINISH').toUpperCase()}${pb ? ' · PERSONAL BEST' : ''}</b></div>
-   <div class="cr-res-columns"><div class="cr-numbers"><span class="cr-cap">SPLIT TIMES</span>${splitRows}</div>
+   <div class="cr-res-columns"><div class="cr-numbers"><span class="cr-cap">SPLIT TIMES</span>${splitRows}${recordRow}${penaltyRow}</div>
    <div class="cr-numbers"><span class="cr-cap">CANDY CANES</span><div><span>Finish</span><b>+${summary.baseReward}</b></div><div><span>Gifts · ${summary.delivered}/5</span><b>+${summary.deliveryReward}</b></div><div><span>${summary.medal || 'Stage'} bonus</span><b>+${summary.medalReward}</b></div><div class="cr-total"><span>Total</span><b>+${summary.reward}</b></div></div></div>
    <button class="cr-mainbutton" data-menu="garage">Back to workshop ${icon('arrow')}</button><button class="cr-repeat" data-menu="restart">Run again</button>
   </section>`;

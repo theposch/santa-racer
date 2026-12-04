@@ -2,7 +2,7 @@ export const STAGE = {
   id: 'london-midnight-express',
   name: 'London Midnight Run',
   length: 14000,
-  medals: { gold: 205, silver: 218, bronze: 235 },
+  medals: { gold: 200, silver: 218, bronze: 235 },
   splits: [
     { name: 'Westminster', distance: 4000 },
     { name: 'St Paul’s', distance: 7600 },
@@ -27,6 +27,12 @@ export const STAGE = {
 
 export function routeCenter(distance) {
   return 0.46 * Math.sin(distance / 690) + 0.18 * Math.sin(distance / 270);
+}
+
+export const BYPASS_PENALTY = 1.25;
+
+export function stageClock(race) {
+  return race.elapsed + (race.penalties ?? 0);
 }
 
 export function medalForTime(time) {
