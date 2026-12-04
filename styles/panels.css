@@ -1,0 +1,146 @@
+.sheet {
+  color: var(--text);
+  background: #191d22;
+  border: 1px solid #45494f;
+  border-radius: 8px;
+  width: min(500px, calc(100vw - 28px));
+  padding: 31px;
+  max-height: 90dvh;
+  overflow: auto;
+  box-shadow: 0 20px 80px #0008;
+}
+.sheet::backdrop {
+  background: #05080dbd;
+  backdrop-filter: blur(6px);
+}
+.close-sheet {
+  position: absolute;
+  right: 17px;
+  top: 17px;
+}
+.sheet h2,
+.record-page h1 {
+  font-weight: 800;
+  font-style: italic;
+  font-size: 39px;
+  line-height: 1;
+  margin: 12px 0;
+}
+.sheet p,
+.record-page p {
+  color: #c4c8cc;
+  line-height: 1.5;
+}
+.sheet h3,
+.record-block h2 {
+  font:
+    700 20px 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.7px;
+}
+.split-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.split-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #363b41;
+  font-size: 15px;
+}
+.split-list b {
+  font-weight: 600;
+}
+.panel-map {
+  height: 106px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  padding: 17px 0;
+}
+.switch-row small {
+  display: block;
+  font-size: 14px;
+  color: #b8bdc4;
+  margin: 4px 0;
+}
+.switch-row select {
+  background: #272c32;
+  color: white;
+  border: 1px solid #62666c;
+  border-radius: 4px;
+  padding: 9px;
+}
+.switch-row input {
+  accent-color: var(--gold);
+  width: 22px;
+  height: 22px;
+}
+.record-page {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 50px 4vw;
+}
+.record-intro {
+  padding: 28px 35px;
+  background:
+    linear-gradient(90deg, #14181bf5, #14181b55),
+    url('/santa-racer/art/london.webp') center 54% / cover;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.record-intro h1 {
+  font-size: clamp(42px, 6vw, 75px);
+}
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 20px;
+}
+.record-block {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.record-block h2 {
+  margin: 0 0 15px;
+}
+.big-time {
+  font:
+    italic 800 46px 'Barlow Condensed',
+    sans-serif;
+  color: var(--gold);
+}
+.medal {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffc55b;
+}
+.medal + span {
+  margin-right: auto;
+}
+.medal.silver {
+  background: #c2c8ce;
+}
+.medal.bronze {
+  background: #ad7e62;
+}
+.load-screen {
+  padding: 12vh 4vw;
+  text-align: center;
+  color: #c5cbd2;
+}
