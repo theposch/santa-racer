@@ -65,13 +65,12 @@ export function createRivals(player, roster = RIVALS) {
 
 export function rivalInput(rival, player, others = []) {
   const r = rival.race,
-    front = r.tow.front,
     speed = r.speed / 3.6;
-  const look = front.d + 40 + speed * 0.55;
+  const look = r.distance + 30 + speed * 0.45;
   let lateral = 0.82 * routeCenter(look) + 0.22 * rival.lane,
     altitude = 0.4;
   const line = FLIGHT_LINES[r.flightLineIndex];
-  const ahead = line ? line.distance - front.d : Infinity;
+  const ahead = line ? line.distance - r.distance : Infinity;
   if (line && ahead < 300 && ahead > -12) {
     const opening = commits(rival, line) ? line.fast : line.wide;
     const blend = clamp(1.25 - ahead / 240, 0, 1);
@@ -82,14 +81,14 @@ export function rivalInput(rival, player, others = []) {
     for (const other of others) {
       if (other === r) continue;
       const gap = other.distance - r.distance;
-      if (gap > 0 && gap < 26 && Math.abs(other.lateral - front.lateral) < 0.2)
-        lateral += other.lateral > front.lateral ? -0.24 : 0.24;
+      if (gap > 0 && gap < 26 && Math.abs(other.lateral - r.lateral) < 0.2)
+        lateral += other.lateral > r.lateral ? -0.24 : 0.24;
     }
   }
-  const error = clamp(lateral, -0.86, 0.86) - front.lateral;
-  const rate = (speed * Math.sin(r.leadHeading)) / 34;
-  const steer = clamp(5.2 * error - 2.1 * rate, -1, 1);
-  const pitch = clamp(9 * (altitude - front.altitude) - 0.9 * r.leadPitch, -1, 1);
+  // Proportional rein on the hull's own position, damped by its sideways speed.
+  const error = (clamp(lateral, -0.86, 0.86) - r.lateral) * 34;
+  const steer = clamp(0.085 * error - 0.012 * (r.strafe ?? 0), -1, 1);
+  const pitch = clamp(7 * (altitude - r.altitude) - 0.5 * (r.lift ?? 0), -1, 1);
   const behind = player.distance - r.distance;
   if (rival.burning) rival.burning = r.boost > 3;
   else rival.burning = r.boost > (behind > 15 ? 45 : 85) && Math.abs(steer) < 0.4 && behind > -260;
@@ -113,7 +112,7 @@ export function stepRivals(rivals, player, seconds) {
     const r = rival.race;
     if (!r.finished) {
       // Keep the pack in touch: trailing crews find a tailwind, leaders ease.
-      const band = clamp((player.distance - r.distance) / 520, -0.085, 0.075);
+      const band = clamp((player.distance - r.distance) / 520, -0.085, 0.1);
       r.stats.topSpeed = rival.baseTop * (rival.pace + band);
       // Re-read the reins at least thirty times a second, even after a long frame.
       for (let left = seconds; left > 1e-9 && !r.finished; left -= 1 / 30)

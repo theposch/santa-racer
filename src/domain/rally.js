@@ -1,6 +1,5 @@
-import { flightX, flightY, inGate } from './course.js';
 import { getBuildRecord, resolveStats } from './catalog.js';
-import { STAGE, BYPASS_PENALTY, medalForTime, routeCenter, stageClock } from './stage.js';
+import { STAGE, BYPASS_PENALTY, medalForTime, stageClock } from './stage.js';
 import { updateAim, tickParcel } from './parcel.js';
 
 import { resetTowPath } from './tow-path.js';
@@ -72,22 +71,6 @@ function tickStage(race) {
   const index = race.splits.length;
   const split = STAGE.splits[index];
   if (split && race.distance >= split.distance) {
-    const gateCenter = routeCenter(split.distance);
-    if (
-      !inGate(
-        flightX(split.distance, race.lateral),
-        flightY(split.distance, race.altitude) + 1.1,
-        split.distance,
-      )
-    ) {
-      race.penalties += 2;
-      race.lateral = gateCenter;
-      race.altitude = 0.4;
-      race.speed *= 0.68;
-      resetTowPath(race);
-      race.lastRecovery = race.elapsed;
-      race.cleanSector = false;
-    }
     const reference =
       race.referenceSplits[index]?.time ?? (STAGE.medals.silver * split.distance) / race.length;
     const officialTime = stageClock(race);
