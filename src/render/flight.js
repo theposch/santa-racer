@@ -1,3 +1,4 @@
+import { isSoftwareGPU } from './flight-gpu.js';
 import { updateDashboardNeedles } from './sleigh-dashboard.js';
 import * as T from '/vendor/three.module.js';
 import { courseX, flightX, flightY } from './course.js';
@@ -178,10 +179,18 @@ export async function createFlightRenderer(canvas, { profile = {}, settings = {}
     antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: true,
   });
-  if (!gl) {
+  if (!gl || isSoftwareGPU(gl)) {
+    let surface = canvas;
+    if (gl) {
+      // Canvas bindings are immutable after a context has been acquired.
+      surface = canvas.cloneNode(false);
+      canvas.replaceWith(surface);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
     const { createFallback } = await import('./flight-fallback.js');
-    return createFallback(canvas, { profile, settings });
+    return createFallback(surface, { profile, settings });
   }
   let view;
   try {
