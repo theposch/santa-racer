@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatTime, deliveryCue, resultsPanel } from '../src/race/hud.js';
+import { formatTime, deliveryCue, resultsPanel, boostMeterLabel } from '../src/race/hud.js';
+
+test('the boost meter acknowledges the last precision gate and then returns to live boost status', () => {
+  const race = { elapsed: 13, boosting: true, lastPrecisionGate: { time: 12, charge: 16 } };
+  assert.equal(boostMeterLabel(race), 'CLEAN LINE  +16%');
+  race.lastPrecisionGate.charge = 0;
+  assert.equal(boostMeterLabel(race), 'CLEAN LINE');
+  race.elapsed = 18;
+  assert.equal(boostMeterLabel(race), 'BOOST ACTIVE');
+  race.boosting = false;
+  assert.equal(boostMeterLabel(race), 'BOOST');
+});
 
 test('delivery cue gives an approaching player a steering correction and the release moment', () => {
   const aim = { meters: 340, target: { lateral: -0.5 }, aligned: false, ready: false };

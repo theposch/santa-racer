@@ -6,7 +6,8 @@
     "test": "node --test tests/*.mjs tests/*.js",
     "build": "node scripts/build.mjs",
     "test:browser": "node scripts/test-browser.mjs",
-    "test:workshop": "node scripts/test-workshop.mjs"
+    "test:workshop": "node scripts/test-workshop.mjs",
+    "test:touch": "node scripts/test-touch.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

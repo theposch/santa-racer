@@ -47,6 +47,7 @@
 .cr-speed small,.cr-speed>span {font-size:10px; font-weight:750;letter-spacing:.12em}
 .cr-energy {width:100%; min-width:90px; height:4px; background:#eef3ef60; margin:5px 0 3px; transform:skewX(-12deg)}
 .cr-energy i {height:100%; display:block; background:var(--race-accent)}
+.cr-energy i.cr-discharging {background:#b4e8ff;box-shadow:0 0 7px #71c9ff}
 .cr-speed>span {font-size:8px;color:var(--race-accent)}
 .cr-act {display:flex; gap:10px; align-items:flex-end}
 .cr-act button {width:59px;height:59px;gap:3px;box-shadow:0 2px 12px #14212730}
@@ -105,3 +106,20 @@
 
 .cr-clock>small {display:block;margin-top:4px;color:#d9dfd9;font:600 9px/1.1 Barlow,sans-serif;letter-spacing:.09em;font-variant-numeric:tabular-nums}
 @media(max-height:520px) and (orientation:landscape) {.cr-clock>small {font-size:8px;margin-top:3px}.cr-note {top:83px}}
+
+/* Keep steering and actions inside the safe areas while leaving room for a second thumb. */
+@media (pointer:coarse) {
+  .cr-lower {
+    left:max(18px,calc(env(safe-area-inset-left) + 10px));
+    right:max(18px,calc(env(safe-area-inset-right) + 10px));
+    bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));
+  }
+  .cr-stick {width:clamp(96px,22vh,114px);height:clamp(96px,22vh,114px)}
+  .cr-stick>i {position:absolute;inset:-9px;border-radius:50%}
+  .cr-act {gap:8px}
+  .cr-act button {width:clamp(52px,13vh,62px);height:clamp(52px,13vh,62px)}
+  .cr-act button.cr-boost {width:clamp(64px,16vh,74px);height:clamp(64px,16vh,74px)}
+  .cr-tools button {min-width:44px;min-height:44px}
+}
+.cr-stick.is-held {border-color:var(--race-accent);background:#0b171f80}
+.cr-stick.is-held span {background:#ffcb568c;border-color:#ffdf95}

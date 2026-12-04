@@ -9,8 +9,10 @@ test('workshop compares preview to the fitted vehicle using the real simulation 
   const preview = resolveStats({ ...stock, equipped: { ...stock.equipped, drive: 'quickstart' } });
   const rows = statGauges(fitted, preview, 'drive');
   const acceleration = rows.find((row) => row.name === 'Acceleration');
-  assert.equal(acceleration.value, '25.6');
-  assert.equal(acceleration.delta, '+5.6');
+  assert.equal(acceleration.unit, 'm/s²');
+  assert.equal(acceleration.value, (preview.acceleration / 3.6).toFixed(1));
+  assert.equal(acceleration.delta, '+' + ((preview.acceleration - fitted.acceleration) / 3.6).toFixed(1));
+  assert.ok(acceleration.fraction > 0.5 && acceleration.fraction < 1);
   assert.equal(rows.find((row) => row.name === 'Top speed').delta, '');
 });
 

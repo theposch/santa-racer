@@ -2,12 +2,12 @@ export const SLOTS = ['drive', 'runners', 'booster', 'harness', 'gear'];
 
 const baseStats = {
   topSpeed: 247,
-  acceleration: 20,
+  acceleration: 48,
   turn: 1,
   turnDrag: 1,
   boostSeconds: 2.5,
   boostSpeed: 100,
-  response: 3.5,
+  response: 13,
   windResistance: 1,
   releaseDelay: 0.2,
   glide: 1,

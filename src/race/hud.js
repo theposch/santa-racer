@@ -43,7 +43,7 @@ export function raceMarkup() {
       <div data-count class="cr-count"><span>${STAGE.name.toUpperCase()}</span><strong>3</strong></div>
       <div class="cr-lower">
         <div class="cr-stick" data-stick role="group" aria-label="Steer and change altitude"><i></i><span></span></div>
-        <div class="cr-speed"><div><b data-speed>000</b><small>KM/H</small></div><div class="cr-energy"><i data-charge></i></div><span>BOOST</span></div>
+        <div class="cr-speed"><div><b data-speed>000</b><small>KM/H</small></div><div class="cr-energy"><i data-charge></i></div><span data-boost-label>BOOST</span></div>
         <div class="cr-act">
           <button type="button" data-hold="brake" class="cr-brake" aria-label="Air brake">${icon('brake')}<small>BRAKE</small></button>
           <button type="button" data-hold="drop" class="cr-parcel" aria-label="Drop present">${icon('gift')}<small>DROP</small></button>
@@ -64,10 +64,18 @@ export function deliveryCue(aim, lateral, altitude = aim?.target.altitude) {
   const pitch = Math.abs(vertical) > 0.15 ? vertical > 0 ? ' ↑ CLIMB' : ' ↓ DESCEND' : '';
   return action + pitch + '  ·  ' + Math.round(aim.meters) + ' M';
 }
+export function boostMeterLabel(state) {
+  const hit = state.lastPrecisionGate;
+  if (hit && state.elapsed - hit.time <= 1.35) {
+    const charge = Math.round(hit.charge);
+    return charge ? 'CLEAN LINE  +' + charge + '%' : 'CLEAN LINE';
+  }
+  return state.boosting ? 'BOOST ACTIVE' : 'BOOST';
+}
 export function createHud(root) {
   const pick = name => root.querySelector('[data-'+name+']');
   const time = pick('time'), speed = pick('speed'), progress = pick('progress');
-  const targetTime = pick('target-time');
+  const targetTime = pick('target-time'), boostLabel = pick('boost-label');
   const charge = pick('charge'), nav = pick('nav'), navIcon = pick('nav-icon'), deliveries = pick('delivered');
   const callIcons = ['straight','right','climb','bends','straight','descend'];
   const paceIcon = new Map(STAGE.sections.map((section, i) => [section.call,callIcons[i]]));
@@ -89,15 +97,20 @@ export function createHud(root) {
         targetTime.textContent = state.referenceTime ? 'BEST  ' + formatTime(state.referenceTime) : 'SILVER  ' + formatTime(STAGE.medals.silver);
       }
       time.textContent = formatTime(state.elapsed);
-      speed.textContent = String(Math.round(state.speed)).padStart(3,'0');
+      const kph = String(Math.round(state.speed)).padStart(3,'0');
+      if (speed.textContent !== kph) speed.textContent = kph;
       progress.style.width = (state.progress * 100).toFixed(2)+'%';
       charge.style.width = state.boost+'%';
+      const label = boostMeterLabel(state);
+      if (boostLabel.textContent !== label) boostLabel.textContent = label;
+      charge.classList.toggle('cr-discharging', state.boosting);
       if (lastNav !== state.nav) {
         nav.textContent = state.nav;
         navIcon.innerHTML = icon(paceIcon.get(state.nav) || 'straight');
         lastNav = state.nav;
       }
-      deliveries.textContent = state.delivered+' / '+state.targets.length;
+      const total = state.delivered+' / '+state.targets.length;
+      if (deliveries.textContent !== total) deliveries.textContent = total;
       const aim = state.aim;
       const cue = deliveryCue(aim, state.lateral, state.altitude);
       drop.hidden = !cue;

@@ -3,8 +3,10 @@ import { getBuildRecord, resolveStats } from './catalog.js';
 import { STAGE, medalForTime, routeCenter } from './stage.js';
 import { updateAim, tickParcel } from './parcel.js';
 
+import { updateMotion } from './flight-motion.js';
+import { initializeLineGates, tickLineGates } from './line-gates.js';
+
 const dt = 1 / 60;
-const clamp = (value, min, max) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : 0));
 
 export function createRace(profile = {}) {
   const previous = getBuildRecord(profile);
@@ -19,6 +21,9 @@ export function createRace(profile = {}) {
     lateral: 0,
     altitude: 0.42,
     bank: 0,
+    pitch: 0,
+    braking: false,
+    lateralSpeed: 0,
     boost: 60,
     boosting: false,
     delivered: 0,
@@ -41,34 +46,9 @@ export function createRace(profile = {}) {
     dropQueued: false,
     cleanSector: true,
   };
+  initializeLineGates(race);
   updateAim(race);
   return race;
-}
-
-function updateMotion(race, input) {
-  const steering = clamp(input.steer ?? 0, -1, 1);
-  const pitch = clamp(input.pitch ?? 0, -1, 1);
-  const stats = race.stats;
-  race.bank += (steering - race.bank) * stats.response * dt;
-  const wind = (0.024 * Math.sin(race.distance / 220)) / stats.windResistance;
-  race.lateral = clamp(race.lateral + (race.bank * 0.8 * stats.turn + wind) * dt, -1, 1);
-  race.altitude = clamp(race.altitude + pitch * 0.43 * dt, 0.04, 1);
-  race.boosting = Boolean(input.boost && race.boost > 0 && !input.brake);
-  if (race.boosting) race.boost = Math.max(0, race.boost - (dt * 100) / stats.boostSeconds);
-  else if (!input.boost) race.boost = Math.min(100, race.boost + dt * 1.85);
-  const clearance = Math.abs(race.lateral - routeCenter(race.distance));
-  const scrape = Math.abs(race.lateral) > 0.97;
-  if (scrape) race.cleanSector = false;
-  const drag = Math.min(25, clearance * 13 + Math.abs(race.bank) * 12) * stats.turnDrag;
-  let targetSpeed = stats.topSpeed - drag + Math.max(0, -pitch) * 8;
-  if (race.boosting) targetSpeed += stats.boostSpeed;
-  if (input.brake) targetSpeed *= 0.56;
-  if (scrape) targetSpeed *= 0.75;
-  const acceleration = race.boosting ? 82 : stats.acceleration;
-  const rate = targetSpeed > race.speed ? acceleration : 58;
-  race.speed += clamp(targetSpeed - race.speed, -rate * dt, rate * dt);
-  race.distance = Math.min(race.length, race.distance + (race.speed / 3.6) * dt);
-  race.progress = race.distance / race.length;
 }
 
 function tickStage(race) {
@@ -113,7 +93,9 @@ export function stepRace(race, input = {}, seconds = 0) {
   while (race.accumulator + 1e-10 >= dt && !race.finished) {
     race.accumulator = Math.max(0, race.accumulator - dt);
     race.elapsed += dt;
-    updateMotion(race, input);
+    const { distance, lateral, altitude } = race;
+    updateMotion(race, input, dt);
+    tickLineGates(race, distance, lateral, altitude);
     tickStage(race);
     tickParcel(race, race.dropQueued);
     race.dropQueued = false;

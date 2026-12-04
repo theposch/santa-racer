@@ -1,3 +1,6 @@
+import { createStageResolution } from './stage-resolution.js';
+import { viewMotion } from './speed-cues.js';
+import { buildCourseLights, buildSlipstream } from './course-lights.js';
 import { isSoftwareGPU } from './flight-gpu.js';
 import { updateDashboardNeedles } from './sleigh-dashboard.js';
 import * as T from '/vendor/three.module.js';
@@ -13,9 +16,10 @@ import { courseMarkers } from './markers.js';
 import { buildSleigh } from './sleigh.js';
 import { buildTeam } from './team.js';
 
-function rigBoost() {
+function rigBoost(profile) {
   const group = new T.Group(),
     cores = [];
+  const outlet = { flashpair: 1.57, afterglow: 1.72 }[profile.equipped?.booster] ?? 1.34;
   for (const side of [-1, 1]) {
     const base = new T.ConeGeometry(0.145, 1.6, 16, 1, true);
     base.rotateX(Math.PI / 2);
@@ -30,7 +34,7 @@ function rigBoost() {
         side: T.DoubleSide,
       }),
     );
-    plume.position.set(side * 0.59, 0.65, 2.25);
+    plume.position.set(side * 0.59, 0.65, outlet + 0.8);
     group.add(plume);
     cores.push(plume);
   }
@@ -38,7 +42,10 @@ function rigBoost() {
     group,
     update(state) {
       group.visible = state.boosting;
-      for (const c of cores) c.scale.z = 0.82 + 0.17 * Math.sin(state.elapsed * 44);
+      for (const c of cores) {
+        c.scale.z = 0.82 + 0.17 * Math.sin(state.elapsed * 44);
+        c.position.z = outlet + 0.8 * c.scale.z;
+      }
     },
   };
 }
@@ -69,8 +76,8 @@ function threeRenderer(canvas, { profile, settings }, gl) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.09;
-  const quality = settings?.quality === 'performance' ? 0.85 : 1.25;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality));
+  const resolution = createStageResolution(window.devicePixelRatio, settings?.quality);
+  renderer.setPixelRatio(resolution.ratio);
   const pass = createFinishPass(renderer, settings?.quality !== 'performance');
   const scene = new T.Scene();
   scene.background = new T.Color('#293e5c');
@@ -87,7 +94,9 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     chase = buildSleigh(profile),
     cockpit = buildSleigh(profile, { cockpit: true }),
     team = buildTeam(),
-    boost = rigBoost();
+    boost = rigBoost(profile);
+  const courseLights = buildCourseLights(scene),
+    slipstream = buildSlipstream(scene);
   rig.add(chase, cockpit, team.group, boost.group);
   scene.add(rig);
   const target = new T.Vector3(),
@@ -100,6 +109,8 @@ function threeRenderer(canvas, { profile, settings }, gl) {
   const render = (state, opts = {}) => {
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight;
+    const ratio = resolution.sample(opts.frameMs);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.getSize(viewport);
     if (viewport.x !== w || viewport.y !== h) {
       renderer.setSize(w, h, false);
@@ -113,37 +124,42 @@ function threeRenderer(canvas, { profile, settings }, gl) {
       first = opts.camera === 'cockpit',
       reduced = opts.motion === false;
     const yaw = -Math.atan((courseX(d + 10) - courseX(d - 10)) / 20);
-    const bank = state.bank || 0,
-      turnSlope = (courseX(d + 15) - 2 * courseX(d) + courseX(d - 15)) / 225;
+    const feel = viewMotion(state, first, !reduced);
+    const turnSlope = (courseX(d + 15) - 2 * courseX(d) + courseX(d - 15)) / 225;
     const curveRoll = T.MathUtils.clamp(turnSlope * 40, -0.18, 0.18);
     rig.position.set(flightX(d, state.lateral), flightY(d, state.altitude), -d);
     rig.rotation.order = 'YXZ';
-    rig.rotation.set(0.012 * Math.sin(t * 2), yaw - bank * 0.062, -bank * 0.29 - curveRoll, 'YXZ');
+    rig.rotation.set(
+      feel.pitch + (reduced ? 0 : 0.009 * Math.sin(t * 2)),
+      yaw + feel.slipYaw,
+      feel.roll - curveRoll,
+      'YXZ',
+    );
     rig.updateMatrixWorld(true);
     chase.visible = !first;
     cockpit.visible = first;
     if (first) updateDashboardNeedles(cockpit, state);
     team.update(state, dt);
     boost.update(state);
+    const steerViewYaw = yaw + feel.slipYaw * (first ? 0.63 : 0.4);
     if (first) {
       eye.set(0, 1.49, 0.16);
-      target.set(0, 0.02, -12);
+      target.set(0, 0.02 + feel.pitch * (reduced ? 2.8 : 6.8), -12);
     } else {
-      eye.set(1.04 + bank * 0.55, 2.85 + (state.boosting ? 0.13 : 0), 3.4 + (state.boosting ? 0.58 : 0));
-      target.set(0, 1.48, -5.2);
+      // Follow the sprung hull through a bend, leaving the upcoming gate in view.
+      eye.set(feel.eyeSide, 2.48 + (reduced ? 0 : feel.pullback * 0.16), 3.42 + feel.pullback);
+      target.set(0, 1.25 + feel.pitch * (reduced ? 1 : 3), -6.4);
     }
-    eye.applyAxisAngle(T.Object3D.DEFAULT_UP, yaw);
-    target.applyAxisAngle(T.Object3D.DEFAULT_UP, yaw - bank * 0.024).add(rig.position);
-    if (!reduced) {
-      eye.y += 0.018 * Math.sin(t * 2.4);
-    }
+    eye.applyAxisAngle(T.Object3D.DEFAULT_UP, first ? yaw + feel.slipYaw : yaw);
+    target.applyAxisAngle(T.Object3D.DEFAULT_UP, steerViewYaw).add(rig.position);
+    if (!reduced) eye.y += 0.012 * Math.sin(t * 2.4);
     if (lastView !== opts.camera || dt === 0) smoothedEye.copy(eye);
-    else smoothedEye.lerp(eye, 1 - Math.exp(-dt * 32));
+    else smoothedEye.lerp(eye, 1 - Math.exp(-dt * (first ? 30 : 10)));
     camera.position.copy(smoothedEye).add(rig.position);
     camera.up.set(0, 1, 0);
     camera.lookAt(target);
-    camera.rotateZ(reduced ? 0 : -bank * (first ? 0.055 : 0.075) - curveRoll * 0.45);
-    const desiredFov = (first ? 68 : 60) + (state.boosting && !reduced ? 6 : 0);
+    camera.rotateZ(feel.cameraRoll - (reduced ? 0 : curveRoll * 0.32));
+    const desiredFov = feel.fov;
     fov = T.MathUtils.lerp(fov, desiredFov, lastView === opts.camera ? 1 - Math.exp(-dt * 5) : 1);
     if (Math.abs(fov - camera.fov) > 0.015) {
       camera.fov = fov;
@@ -156,6 +172,8 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     trees.update(d);
     landmarks.update(d);
     markers.update(state);
+    courseLights.update(d);
+    slipstream.update(state, camera, yaw, feel);
     sky.update(camera, state);
     pass.draw(scene, camera);
   };

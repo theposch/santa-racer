@@ -1,6 +1,6 @@
 const basic = [
   ['Top speed', 'topSpeed', 'km/h', 0, 340],
-  ['Acceleration', 'acceleration', 'm/s²', 1, 36],
+  ['Acceleration', 'acceleration', 'm/s²', 1, 21, 3.6],
   ['Boost duration', 'boostSeconds', 's', 1, 5],
 ];
 const bySlot = {
@@ -11,9 +11,9 @@ const bySlot = {
   gear: ['Release delay', 'releaseDelay', 's', 2, 0.3],
 };
 export function statGauges(fitted, preview, slot) {
-  return [...basic, bySlot[slot] ?? bySlot.drive].map(([name, key, unit, digits, max]) => {
-    const value = preview[key],
-      difference = Number((value - fitted[key]).toFixed(digits));
+  return [...basic, bySlot[slot] ?? bySlot.drive].map(([name, key, unit, digits, max, divisor = 1]) => {
+    const value = preview[key] / divisor,
+      difference = Number(((preview[key] - fitted[key]) / divisor).toFixed(digits));
     return {
       name,
       unit,

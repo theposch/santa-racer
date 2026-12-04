@@ -92,8 +92,8 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
     }
     if (!disposed && saved) onFinish?.(summary,saved);
   }
-  function draw(steer=0) {
-    renderer.render(race, {camera,time: Math.max(0, 3-countdown) + race.elapsed,steer,
+  function draw(steer=0,frameMs=0) {
+    renderer.render(race, {camera,frameMs,time: Math.max(0, 3-countdown) + race.elapsed,steer,
       quality: settings.quality, motion, reducedMotion: !motion});
     hud.frame(race);
   }
@@ -103,6 +103,7 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
     previousFrame = ms;
     if (!paused) {
       if (countdown > 0) {
+        input.acknowledge();
         countdown = Math.max(0, countdown - dt);
         const current = Math.ceil(countdown);
         if (current !== lastSecond) { hud.countdown(current); audio.note(current ? 440 : 880,current ? 0.09 : 0.22); lastSecond = current; }
@@ -111,7 +112,13 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
         const controls = input.read();
         const splitCount = race.splits.length;
         const lastTargets = race.delivered;
+        const previousGate = race.lastPrecisionGate;
+        const beforeStep = race.elapsed;
         stepRace(race,controls,dt);
+        if (race.elapsed !== beforeStep) input.acknowledge();
+        if (race.lastPrecisionGate !== previousGate && race.lastPrecisionGate.charge > 0) {
+          audio.note(1046, 0.085);
+        }
         if (race.elapsed > 0.8) hud.countdown(-1);
         if (race.splits.length > splitCount) {
           const split = race.splits.at(-1);
@@ -124,7 +131,7 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
         if (race.lastDrop) lastTime = race.lastDrop.time;
         if (race.nav !== previousCall) { audio.navigator(race.nav); previousCall = race.nav; }
         audio.frame(race);
-        draw(controls.steer);
+        draw(controls.steer,dt*1000);
         if (race.finished) { complete(); return; }
       }
     }

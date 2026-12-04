@@ -1,9 +1,26 @@
 import * as T from '/vendor/three.module.js';
 import { STAGE } from '../domain/stage.js';
+import { PRECISION_RADIUS } from '../domain/line-gates.js';
 import { gateOpening, roofGeometry, parcelLanding, stageGates } from './course.js';
 
 const markerMaterial = (color) => new T.MeshBasicMaterial({ color, toneMapped: false });
-function gate(distance, split) {
+function precisionBrackets() {
+  const positions = [];
+  const point = (angle) =>
+    positions.push(Math.cos(angle) * PRECISION_RADIUS, Math.sin(angle) * PRECISION_RADIUS, 0);
+  for (let corner = 0; corner < 4; corner++) {
+    const center = Math.PI * (corner / 2 + 0.25);
+    for (let step = 0; step < 4; step++) {
+      const a = center + (step - 2) * 0.105;
+      point(a);
+      point(a + 0.105);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  return new T.LineSegments(geometry, new T.LineBasicMaterial({ color: 0xfff1c2, toneMapped: false }));
+}
+function gate(distance, split, brackets) {
   const opening = gateOpening(distance, split),
     g = new T.Group();
   g.position.set(opening.x, opening.y, -distance);
@@ -37,7 +54,7 @@ function gate(distance, split) {
       ticks.setMatrixAt(j, ob.matrix);
     }
     g.add(ticks);
-  }
+  } else g.add(brackets.clone());
   return g;
 }
 function pad(target) {
@@ -100,7 +117,8 @@ function pad(target) {
   return { g, sprite, ring };
 }
 export function courseMarkers(scene) {
-  const gates = stageGates().map(({ d, split }) => gate(d, split));
+  const brackets = precisionBrackets();
+  const gates = stageGates().map(({ d, split }) => gate(d, split, brackets));
   gates.forEach((x) => scene.add(x));
   const pads = STAGE.targets.map(pad);
   pads.forEach((p) => scene.add(p.g));
