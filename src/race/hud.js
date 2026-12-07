@@ -40,29 +40,19 @@ export function raceMarkup() {
       </div>
       <div class="cr-note" data-course-note data-kind="nav"><i data-nav-icon>${icon('straight')}</i><div><span class="cr-cap" data-nav-label>PACE NOTE</span><b data-nav>Follow the river</b></div></div>
       <div class="cr-dropstate">${icon('gift')}<span data-delivered>0 / 5</span></div>
-      <div class="cr-place" data-place-box><span class="cr-cap">POSITION</span><div><b data-place>4</b><sup data-place-suffix>TH</sup><small data-field>/ 4</small></div><ol data-board></ol></div>
-      <div class="cr-rush" data-rush aria-hidden="true"></div>
       <div data-flash class="cr-flash" aria-live="polite"></div>
-      <div data-callout class="cr-callout" aria-hidden="true"></div>
       <div class="cr-drop-hint" data-drop-hint hidden></div>
       <div data-count class="cr-count"><span>${STAGE.name.toUpperCase()}</span><strong>3</strong></div>
       <div class="cr-lower">
         <div class="cr-stick" data-stick role="group" aria-label="Steer and change altitude"><i></i><span></span></div>
-        <div class="cr-speed" data-speed-box>
-          <svg class="cr-dial" viewBox="0 0 200 200" aria-hidden="true">
-            <path class="cr-dial-track" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/>
-            <path class="cr-dial-speed" data-dial d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/>
-            <path class="cr-dial-track cr-dial-inner" d="M53.3 146.7A66 66 0 1 1 146.7 146.7" pathLength="100"/>
-            <path class="cr-dial-nitro" data-dial-nitro d="M53.3 146.7A66 66 0 1 1 146.7 146.7" pathLength="100"/>
-          </svg>
-          <div class="cr-readout"><b data-speed>000</b><small>KM/H</small></div><div class="cr-energy"><i data-charge></i></div><span data-boost-label>BOOST</span></div>
+        <div class="cr-speed"><div><b data-speed>000</b><small>KM/H</small></div><div class="cr-energy"><i data-charge></i></div><span data-boost-label>BOOST</span></div>
         <div class="cr-act">
           <button type="button" data-hold="brake" class="cr-brake" aria-label="Air brake">${icon('brake')}<small>BRAKE</small></button>
           <button type="button" data-hold="drop" class="cr-parcel" aria-label="Drop present">${icon('gift')}<small>DROP</small></button>
           <button type="button" data-hold="boost" class="cr-boost" aria-label="Activate boost">${icon('bolt')}<small>BOOST</small></button>
         </div>
       </div>
-      <div class="cr-keys">WASD / ↑↓←→ <b>Fly</b><i>·</i> Shift <b>Nitro</b><i>·</i> Space <b>Brake</b><i>·</i> Space + turn <b>Drift</b><i>·</i> E <b>Drop</b></div>
+      <div class="cr-keys">WASD / ↑↓←→ <b>Fly</b><i>·</i> Shift <b>Boost</b><i>·</i> Space <b>Brake</b><i>·</i> E <b>Drop</b></div>
     </div>
     <div class="cr-overlay" data-overlay hidden></div>
   </section>`;
@@ -96,27 +86,7 @@ export function createHud(root, lines = []) {
   const paceIcon = new Map(STAGE.sections.map((section, i) => [section.call,callIcons[i]]));
   const drop = pick('drop-hint'), flashEl = pick('flash'), count = pick('count');
   const courseNote = pick('course-note'), navLabel = pick('nav-label');
-  const dial = pick('dial'), dialNitro = pick('dial-nitro'), speedBox = pick('speed-box'), rush = pick('rush');
-  const place = pick('place'), placeSuffix = pick('place-suffix'), field = pick('field'), board = pick('board');
-  const placeBox = pick('place-box'), callout = pick('callout');
-  const hudRoot = root.querySelector('.cr-hud') || root;
-  let lastIcon = '', messageExpires = 0, boardKey = '', lastPlace = 0, calloutTimer = 0;
-  function paintOrder(order) {
-    if (!order || !place) return;
-    if (order.position !== lastPlace) {
-      place.textContent = order.position;
-      placeSuffix.textContent = ordinal(order.position);
-      field.textContent = '/ ' + order.total;
-      placeBox.dataset.rank = order.position;
-      if (lastPlace) { placeBox.classList.remove('cr-bump'); void placeBox.offsetWidth; placeBox.classList.add('cr-bump'); }
-      lastPlace = order.position;
-    }
-    const key = order.rows.map(row => row.id + (row.player ? '' : Math.round(row.gap * 5))).join('|');
-    if (key === boardKey) return;
-    boardKey = key;
-    board.innerHTML = order.rows.map((row, i) => '<li' + (row.player ? ' class="is-you"' : '') + '><i>' + (i + 1) +
-      '</i><span>' + row.name + '</span><b>' + (row.player ? '' : gapLabel(row.gap)) + '</b></li>').join('');
-  }
+  let lastIcon = '', messageExpires = 0;
   function paintPace(state) {
     const call = courseCall(state, lines);
     const kind = call?.kind || 'nav';
@@ -143,31 +113,11 @@ export function createHud(root, lines = []) {
   }
   return {
     flash,
-    // Short, loud arcade callouts: DRIFT, SLIPSTREAM, OVERTAKE, NITRO.
-    callout(text, tone = 'gold') {
-      if (!callout) return;
-      callout.textContent = text;
-      callout.dataset.tone = tone;
-      callout.classList.remove('cr-pop');
-      void callout.offsetWidth;
-      callout.classList.add('cr-pop');
-      clearTimeout(calloutTimer);
-      calloutTimer = setTimeout(() => callout.classList.remove('cr-pop'), 1500);
-    },
     countdown(n) {
       count.hidden = n < 0;
       if (!count.hidden) count.querySelector('strong').textContent = n === 0 ? 'GO' : String(n);
     },
-    frame(state, order) {
-      paintOrder(order);
-      if (dial) {
-        dial.style.strokeDasharray = Math.min(100, state.speed / 3.8).toFixed(1) + ' 100';
-        dialNitro.style.strokeDasharray = Math.max(0, state.boost).toFixed(1) + ' 100';
-        speedBox.classList.toggle('is-burning', Boolean(state.boosting));
-        speedBox.classList.toggle('is-drifting', Boolean(state.drifting));
-        hudRoot.classList.toggle('cr-burning', Boolean(state.boosting));
-        rush.style.opacity = Math.min(1, Math.max(0, (state.speed - 215) / 130) + (state.boosting ? 0.35 : 0)).toFixed(2);
-      }
+    frame(state) {
       if (!targetTime.textContent) {
         targetTime.textContent = state.referenceTime ? 'BEST  ' + formatTime(state.referenceTime) : 'SILVER  ' + formatTime(STAGE.medals.silver);
       }
@@ -193,14 +143,6 @@ export function createHud(root, lines = []) {
     }
   };
 }
-export function ordinal(n) {
-  return n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH';
-}
-function gapLabel(seconds) {
-  if (!Number.isFinite(seconds)) return '';
-  // Positive: the rival is behind the player.
-  return (seconds > 0 ? '-' : '+') + Math.min(99.9, Math.abs(seconds)).toFixed(1);
-}
 export function pausePanel(camera, sound, motion) {
   return `<section class="cr-panel" role="dialog" aria-modal="true" aria-labelledby="race-menu-title">
     <span class="cr-cap"><i></i>${STAGE.name.toUpperCase()}</span>
@@ -221,10 +163,10 @@ export function resultsPanel(summary, previousBest) {
   const penaltyRow = summary.linePenalty > 0 ? '<div><span>Bypass penalties</span><b>+'+summary.linePenalty.toFixed(2)+' s</b></div>' : '';
   const splitRows = summary.splits.map(s => '<div><span>'+s.name+'</span><b>'+formatTime(s.time)+'</b></div>').join('');
   return `<section class="cr-panel cr-result" role="dialog" aria-modal="true" aria-labelledby="race-result-title">
-   <span class="cr-cap"><i></i>${summary.position ? 'RACE COMPLETE' : 'STAGE COMPLETE'}</span><h2 id="race-result-title">${summary.position === 1 ? 'You won London.' : summary.position ? 'Finished ' + summary.position + ordinal(summary.position).toLowerCase() + '.' : 'London results.'}</h2>
+   <span class="cr-cap"><i></i>STAGE COMPLETE</span><h2 id="race-result-title">London results.</h2>
    <div class="cr-result-time"><strong>${formatTime(summary.time)}</strong><b>${(summary.medal || 'FINISH').toUpperCase()}${pb ? ' · PERSONAL BEST' : ''}</b></div>
    <div class="cr-res-columns"><div class="cr-numbers"><span class="cr-cap">SPLIT TIMES</span>${splitRows}${recordRow}${penaltyRow}</div>
-   <div class="cr-numbers"><span class="cr-cap">CANDY CANES</span><div><span>Finish</span><b>+${summary.baseReward}</b></div><div><span>Gifts · ${summary.delivered}/5</span><b>+${summary.deliveryReward}</b></div><div><span>${summary.medal || 'Stage'} bonus</span><b>+${summary.medalReward}</b></div>${summary.position ? '<div><span>Place · ' + summary.position + ordinal(summary.position).toLowerCase() + ' of ' + summary.field + '</span><b>+' + summary.placeReward + '</b></div>' : ''}<div class="cr-total"><span>Total</span><b>+${summary.reward}</b></div></div></div>
+   <div class="cr-numbers"><span class="cr-cap">CANDY CANES</span><div><span>Finish</span><b>+${summary.baseReward}</b></div><div><span>Gifts · ${summary.delivered}/5</span><b>+${summary.deliveryReward}</b></div><div><span>${summary.medal || 'Stage'} bonus</span><b>+${summary.medalReward}</b></div><div class="cr-total"><span>Total</span><b>+${summary.reward}</b></div></div></div>
    <button class="cr-mainbutton" data-menu="garage">Back to workshop ${icon('arrow')}</button><button class="cr-repeat" data-menu="restart">Run again</button>
   </section>`;
 }

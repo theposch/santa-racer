@@ -15,10 +15,7 @@ const extract = `
     vec3 c=texture2D(sceneColor,uv).rgb;
     float peak=max(max(c.r,c.g),c.b);
     float warm=smoothstep(.045,.31,c.r-c.b);
-    // Neon tubes, nitro plumes and light trails are saturated and over-range.
-    float low=min(min(c.r,c.g),c.b);
-    float neon=smoothstep(.3,.75,(peak-low)/max(peak,.001))*smoothstep(.95,1.7,peak);
-    float weight=smoothstep(.42,1.08,peak)*max(warm,neon);
+    float weight=smoothstep(.42,1.08,peak)*warm;
     return min(c,vec3(3.))*weight;
   }
   void main() {
@@ -44,35 +41,17 @@ const blur = `
 const grade = `
   uniform sampler2D sceneColor;
   uniform sampler2D glowColor;
-  uniform float rush,burn;
-  uniform vec3 tint;
   varying vec2 uvScreen;
   void main() {
-    vec2 radius=uvScreen*2.-1.;
-    float edge=dot(radius,radius);
-    // Speed smears the periphery toward the vanishing point and leaves the
-    // sleigh and the next gate sharp in the middle of the frame.
-    float smear=(rush*.022+burn*.034)*smoothstep(.06,1.25,edge);
-    vec3 c=vec3(0.);
-    float total=0.;
-    for(int i=0;i<7;i++){
-      float t=float(i)/6.;
-      float w=1.-.65*t;
-      c+=texture2D(sceneColor,uvScreen-radius*smear*t).rgb*w;
-      total+=w;
-    }
-    c/=total;
-    float split=burn*.0045*edge;
-    c.r=mix(c.r,texture2D(sceneColor,uvScreen-radius*(smear*.5+split)).r,.7*burn);
-    c.b=mix(c.b,texture2D(sceneColor,uvScreen+radius*split).b,.7*burn);
+    vec3 c=texture2D(sceneColor,uvScreen).rgb;
     float luma=dot(c,vec3(.2126,.7152,.0722));
     float shadow=1.-smoothstep(.03,.32,luma);
     c*=mix(vec3(1.),vec3(.965,1.008,1.045),shadow);
-    c+=texture2D(glowColor,uvScreen).rgb*vec3(.5,.43,.38)*(1.+.5*burn);
-    c+=tint*burn*.07*smoothstep(.45,1.7,edge);
+    c+=texture2D(glowColor,uvScreen).rgb*vec3(.46,.39,.28);
     // Gentle highlight shoulder keeps lamp cores bright and slate and snow distinct.
     c=c/(vec3(1.)+max(c-.72,0.)*.72);
-    c*=1.-(.055+.2*rush+.1*burn)*smoothstep(.55,1.85,edge);
+    vec2 radius=uvScreen*2.-1.;
+    c*=1.-.055*smoothstep(.55,1.85,dot(radius,radius));
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }`;
@@ -86,7 +65,6 @@ function screenMaterial(fragmentShader, uniforms) {
 
 export function createFinishPass(renderer,enabled) {
   if (!enabled) return {draw:(scene,camera)=>renderer.render(scene,camera),dispose(){}};
-  const fxTint=new T.Color('#58d0ff');
 
   const highRange = renderer.extensions.has('EXT_color_buffer_float');
   const frame = new T.WebGLRenderTarget(1,1,{
@@ -99,8 +77,7 @@ export function createFinishPass(renderer,enabled) {
   const size=new T.Vector2(), sourcePixel=new T.Vector2(), axis=new T.Vector2();
   const brightMaterial=screenMaterial(extract,{sceneColor:{value:frame.texture},sourcePixel:{value:sourcePixel}});
   const blurMaterial=screenMaterial(blur,{inputGlow:{value:null},axis:{value:axis}});
-  const finalMaterial=screenMaterial(grade,{sceneColor:{value:frame.texture},glowColor:{value:glowA.texture},
-    rush:{value:0},burn:{value:0},tint:{value:fxTint}});
+  const finalMaterial=screenMaterial(grade,{sceneColor:{value:frame.texture},glowColor:{value:glowA.texture}});
   const screen=new T.Scene(), camera=new T.Camera(), geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const triangle=new T.Mesh(geometry,brightMaterial);
@@ -112,10 +89,7 @@ export function createFinishPass(renderer,enabled) {
     renderer.render(screen,camera);
   }
   return {
-    draw(scene, viewCamera, fx) {
-      finalMaterial.uniforms.rush.value=fx?.rush ?? 0;
-      finalMaterial.uniforms.burn.value=fx?.burn ?? 0;
-      if (fx?.tint) fxTint.set(fx.tint);
+    draw(scene, viewCamera) {
       renderer.getDrawingBufferSize(size);
       const w=Math.max(1,size.x),h=Math.max(1,size.y);
       if (frame.width!==w || frame.height!==h) {

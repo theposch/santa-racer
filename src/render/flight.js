@@ -1,7 +1,5 @@
 import { createStageResolution } from './stage-resolution.js';
-import { createPilotCamera, placeHull } from './pilot-camera.js';
-import { buildNitro, buildRivals, buildSparks, buildTrail, neonColor } from './street-fx.js';
-import { RIVALS } from '../domain/rivals.js';
+import { createPilotCamera } from './pilot-camera.js';
 import { buildCourseLights, buildSlipstream } from './course-lights.js';
 import { isSoftwareGPU } from './flight-gpu.js';
 import { updateDashboardNeedles } from './sleigh-dashboard.js';
@@ -19,6 +17,39 @@ import { updateDriverControls } from './driver-pose.js';
 import { updateDriverPose } from './sleigh-driver.js';
 import { buildTeam } from './team.js';
 
+function rigBoost(profile) {
+  const group = new T.Group(),
+    cores = [];
+  const outlet = { flashpair: 1.57, afterglow: 1.72 }[profile.equipped?.booster] ?? 1.34;
+  for (const side of [-1, 1]) {
+    const base = new T.ConeGeometry(0.145, 1.6, 16, 1, true);
+    base.rotateX(Math.PI / 2);
+    const plume = new T.Mesh(
+      base,
+      new T.MeshBasicMaterial({
+        color: '#8ddaff',
+        transparent: true,
+        opacity: 0.54,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    );
+    plume.position.set(side * 0.59, 0.65, outlet + 0.8);
+    group.add(plume);
+    cores.push(plume);
+  }
+  return {
+    group,
+    update(state) {
+      group.visible = state.boosting;
+      for (const c of cores) {
+        c.scale.z = 0.82 + 0.17 * Math.sin(state.elapsed * 44);
+        c.position.z = outlet + 0.8 * c.scale.z;
+      }
+    },
+  };
+}
 function disposeScene(scene) {
   const geometries = new Set(),
     materials = new Set(),
@@ -64,11 +95,7 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     chase = buildSleigh(profile, { animatedDriver: true }),
     cockpit = buildSleigh(profile, { cockpit: true, animatedDriver: true }),
     team = buildTeam(),
-    boost = buildNitro(profile);
-  const trail = buildTrail(scene, neonColor(profile.finishes?.underglow, boost.color), { samples: 30, gain: 0.55 }),
-    sparks = buildSparks(scene),
-    rivals = buildRivals(scene, RIVALS, { buildSleigh, buildTeam, placeHull, updateDriverControls });
-  let burn = 0;
+    boost = rigBoost(profile);
   const courseLights = buildCourseLights(scene),
     slipstream = buildSlipstream(scene);
   rig.add(chase, cockpit, team.group, boost.group);
@@ -93,11 +120,7 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     updateDriverControls(state, delta, driverControls);
     updateDriverPose(first ? cockpit : chase, driverControls);
     team.update(state, delta, driverControls);
-    boost.update(state, delta);
-    trail.update(rig, state, state.elapsed > 0);
-    sparks.update(rig, state, delta);
-    rivals.update(opts.rivals, state, camera, delta);
-    burn += ((state.boosting ? 1 : 0) - burn) * (1 - Math.exp(-delta * (state.boosting ? 9 : 4)));
+    boost.update(state);
     city.update(d);
     quays.update(d);
     architecture.update(d);
@@ -107,17 +130,16 @@ function threeRenderer(canvas, { profile, settings }, gl) {
     courseLights.update(d);
     slipstream.update(state, camera, courseYaw, feel);
     sky.update(camera, state);
-    pass.draw(scene, camera, { rush: feel.rush, burn: opts.motion === false ? 0 : burn, tint: boost.color });
+    pass.draw(scene, camera);
   };
   return {
     render,
-    ready: Promise.all([team.ready, rivals.ready]),
+    ready: team.ready,
     dispose() {
       city.dispose();
       pass.dispose();
       team.group.removeFromParent();
       team.dispose();
-      rivals.dispose();
       sky.dispose();
       disposeScene(scene);
       renderer.dispose();

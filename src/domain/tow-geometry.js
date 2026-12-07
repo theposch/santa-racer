@@ -19,8 +19,7 @@ export function rankCenter(state, leader, out = {}) {
 }
 
 export function hullAttitude(state) {
-  const bank = state.bank ?? 0,
-    drift = state.drift ?? 0;
+  const bank = state.bank ?? 0;
   const metresPerSecond = Math.max(24, (state.speed ?? 0) / 3.6);
   const velocityHeading = Math.atan2((state.lateralSpeed ?? bank * 0.82) * 34, metresPerSecond);
   const heading = state.heading ?? velocityHeading;
@@ -31,13 +30,11 @@ export function hullAttitude(state) {
     clamp(climbAngle * 0.84 + (state.pitch ?? 0) * 0.035, -0.32, 0.32) +
     (state.boosting ? 0.016 : 0) -
     (state.braking ? 0.032 : 0);
-  // The hull rolls onto its inside runner like an aircraft in a coordinated turn.
-  // In a powerslide the tail steps out and the nose points into the bend.
   return {
-    slipYaw: -heading - drift * 0.24,
+    slipYaw: -heading,
     towAngle: clamp((state.leadHeading ?? heading) - heading, -0.65, 0.65),
     pitch,
-    roll: -bank * 0.55 - drift * 0.1,
+    roll: -bank * 0.53,
   };
 }
 

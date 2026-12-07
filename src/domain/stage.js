@@ -29,8 +29,7 @@ export function routeCenter(distance) {
   return 0.46 * Math.sin(distance / 690) + 0.18 * Math.sin(distance / 270);
 }
 
-// Flying around a fork forfeits its reward. It no longer adds time.
-export const BYPASS_PENALTY = 0;
+export const BYPASS_PENALTY = 1.25;
 
 export function stageClock(race) {
   return race.elapsed + (race.penalties ?? 0);

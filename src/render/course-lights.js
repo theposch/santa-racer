@@ -49,7 +49,7 @@ export function buildCourseLights(scene) {
   };
 }
 export function buildSlipstream(scene) {
-  const particles = snowVolume(210),
+  const particles = snowVolume(145),
     raw = new Float32Array(particles.length * 2);
   const geo = new T.BufferGeometry(),
     attr = new T.BufferAttribute(raw, 3);
@@ -73,7 +73,7 @@ export function buildSlipstream(scene) {
       for (let i = 2; i < raw.length; i += 3) raw[i] = -raw[i];
       field.position.copy(camera.position);
       field.rotation.y = yaw;
-      material.opacity = 0.12 + settings.streak * (state.boosting ? 0.5 : 0.26);
+      material.opacity = 0.12 + settings.streak * (state.boosting ? 0.38 : 0.22);
       attr.needsUpdate = true;
     },
   };

@@ -93,22 +93,21 @@ export function panel(kind, profile) {
           (s) => '<li><span>' + s.name + '</span><b>' + (s.distance / 1000).toFixed(1) + ' KM</b></li>',
         )
         .join('') +
-      '<li><span>Canary Wharf finish</span><b>14.0 KM</b></li></ul><p>Thread the amber pylons for a sprint exit or take the wider blue opening. Flying around both just forfeits the reward. Five rooftop deliveries carry a candy-cane bonus.</p><button data-action="race" class="primary-button">' +
+      '<li><span>Canary Wharf finish</span><b>14.0 KM</b></li></ul><p>Thread the amber pylons for a sprint exit or take the wider blue opening. Bypassing both adds 1.25 seconds. Five rooftop deliveries carry a candy-cane bonus.</p><button data-action="race" class="primary-button">' +
       icon('play', 16) +
       'START STAGE</button>';
   if (kind === 'controls')
     body =
       '<span class="eyebrow">' +
       icon('gamepad', 17) +
-      ' PILOT CONTROLS</span><h2>FLIGHT CONTROLS</h2><p>You fly the sleigh directly: it answers the instant you steer, and the reindeer lean into the turn ahead of you. Brake for a tighter turn, or hold brake while turning to powerslide and charge nitro. Tuck in behind a rival to slipstream past.</p><h3>TOUCH</h3><ul class="split-list">' +
+      ' PILOT CONTROLS</span><h2>FLIGHT CONTROLS</h2><p>Steer the lead pair through the opening. The nearer reindeer and your sleigh follow their tracks. Brake for a tighter turn and let the reins out on the exit.</p><h3>TOUCH</h3><ul class="split-list">' +
       controlRow('Guide the team · climb/dive', 'Drag the left pad') +
       controlRow('Boost, brake, and deliver', 'Right thumb buttons') +
       controlRow('Change view', 'Camera button') +
       '</ul><h3>KEYBOARD</h3><ul class="split-list">' +
       controlRow('Steer and change altitude', 'W A S D / Arrows') +
-      controlRow('Nitro', 'Shift') +
+      controlRow('Boost', 'Shift') +
       controlRow('Air brake', 'Space') +
-      controlRow('Powerslide (charges nitro)', 'Space + turn') +
       controlRow('Drop present', 'E') +
       controlRow('Switch camera', 'C') +
       controlRow('Pause', 'Esc') +

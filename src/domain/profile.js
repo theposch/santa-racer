@@ -9,7 +9,7 @@ export function defaultProfile() {
     owned: Object.values(equipped),
     equipped,
     paint: PAINTS[0].color,
-    finishes: { trim: 'brass', upholstery: 'oxblood', decal: 'none', underglow: 'none', nitro: 'ice' },
+    finishes: { trim: 'brass', upholstery: 'oxblood', decal: 'none' },
     settings: { muted: false, camera: 'chase', reducedMotion: false },
     bestTime: null,
     bestSplits: [],

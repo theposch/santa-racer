@@ -69,11 +69,6 @@ function releaseSource(root) {
   }
 }
 
-// Every crew on the grid clones one decoded model. The source is released when
-// the last team is disposed.
-let sharedModel = null,
-  sharedUsers = 0;
-
 export function buildTeam() {
   const group = new T.Group();
   group.name = 'Winter reindeer team';
@@ -83,17 +78,12 @@ export function buildTeam() {
   group.add(harness.group);
   let source,
     disposed = false;
-  sharedUsers++;
-  sharedModel ??= new GLTFLoader().loadAsync('/santa-racer/models/reindeer.glb');
-  const model = sharedModel;
-  const release = () => {
-    if (--sharedUsers > 0) return;
-    if (sharedModel === model) sharedModel = null;
-    model.then((gltf) => releaseSource(gltf.scene)).catch(() => {});
-  };
-  const ready = model.then((gltf) => {
+  const ready = new GLTFLoader().loadAsync('/santa-racer/models/reindeer.glb').then((gltf) => {
     source = gltf.scene;
-    if (disposed) return;
+    if (disposed) {
+      releaseSource(source);
+      return;
+    }
     TEAM_LAYOUT.forEach((layout, index) => {
       const object = cloneRig(source);
       object.name = 'Reindeer ' + (index + 1);
@@ -160,7 +150,7 @@ export function buildTeam() {
         });
         for (const skin of skeletons) skin.dispose();
       }
-      release();
+      if (source) releaseSource(source);
       harness.dispose();
       group.clear();
     },

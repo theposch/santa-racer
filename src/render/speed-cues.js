@@ -11,10 +11,7 @@ export function viewMotion(state, cockpit, motionEnabled) {
   // The reins move the leaders first. Keep the pilot looking over the cowl so
   // the team visibly crosses it before the hull and its camera follow.
   const { slipYaw, towAngle, pitch, roll } = hullAttitude(state);
-  // A powerslide swings the hull; the pilot keeps looking down the flown path.
-  const slide = (state.drift ?? 0) * 0.24;
-  // The chase camera keeps its eye on the course ahead; the sleigh yaws within the frame.
-  const lookYaw = cockpit ? slipYaw + slide * 0.8 : (slipYaw + slide) * 0.42;
+  const lookYaw = cockpit ? slipYaw : slipYaw * 0.72;
   const sprintPulse = limit(((state.lineSurgeUntil ?? 0) - (state.elapsed ?? 0)) / 1.5, 0, 1);
   return {
     slipYaw,
@@ -23,22 +20,12 @@ export function viewMotion(state, cockpit, motionEnabled) {
     roll,
     pitch,
     liftLook: pitch * (cockpit ? 0.69 : 0.48),
-    cameraRoll: motionEnabled ? -bank * (cockpit ? 0.09 : 0.075) : 0,
-    // The chase boom swings to the outside of a bend so the banked hull shows its flank.
-    // It trails a sideways move, so the sleigh visibly slides across the frame first.
-    eyeSide: motionEnabled && !cockpit ? limit(-(state.strafe ?? bank * 30) * 0.019, -0.62, 0.62) : 0,
+    cameraRoll: motionEnabled ? -bank * (cockpit ? 0.115 : 0.135) : 0,
+    eyeSide: motionEnabled && !cockpit ? -bank * 0.34 : 0,
     fov:
-      (cockpit ? 67 : 60) +
-      (motionEnabled
-        ? fraction * 13 + Math.max(state.boosting ? 9 : 0, sprintPulse * 5.5) + 3 * (state.draft ?? 0)
-        : 5),
-    pullback: motionEnabled ? fraction * 0.95 + (state.boosting ? 0.85 : 0) : 0.4,
-    // Buffet belongs to the chase boom alone; the cockpit eye stays bolted to the seat.
-    shake:
-      motionEnabled && !cockpit
-        ? (state.boosting ? 0.012 : 0) + 0.01 * Math.abs(state.drift ?? 0)
-        : 0,
-    rush: motionEnabled ? limit((speed - 120) / 240, 0, 1) : 0,
+      (cockpit ? 67 : 58) +
+      (motionEnabled ? fraction * 10 + Math.max(state.boosting ? 5 : 0, sprintPulse * 4.2) : 5),
+    pullback: motionEnabled ? fraction * 0.52 + (state.boosting ? 0.32 : 0) : 0.26,
     streak: motionEnabled ? fraction : 0,
   };
 }
@@ -81,7 +68,7 @@ export function snowVolume(amount) {
 // Positions are camera-heading local, with +depth ahead. Travel through the
 // volume produces a true perspective streak, decreasing to a flake at low speed.
 export function updateSnow(out, offsets, metres, speed, boost) {
-  const streak = limit(speed / 210, 0.06, 1.9) * (boost ? 2.7 : 1.7);
+  const streak = limit(speed / 210, 0.06, 1.7) * (boost ? 2.35 : 1.4);
   for (let i = 0, j = 0; i < offsets.length; i += 3, j += 6) {
     const x = offsets[i],
       y = offsets[i + 1],

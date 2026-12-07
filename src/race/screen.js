@@ -1,4 +1,4 @@
-import {createRace, stepRace, finishSummary, settleRace, saveSettings, createRivals, stepRivals, standings} from '../domain/index.js';
+import {createRace, stepRace, finishSummary, settleRace, saveSettings} from '../domain/index.js';
 import {createFlightRenderer} from '../render/flight.js';
 import {FLIGHT_LINES} from '../domain/flight-lines.js';
 import {createInputs} from './input.js';
@@ -11,8 +11,6 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
   const overlay = root.querySelector('[data-overlay]');
   const hudElement = root.querySelector('.cr-hud');
   const race = createRace(profile);
-  const rivals = createRivals(race);
-  let order = standings(rivals, race), lastDrift = null, drafting = false, wasBoosting = false;
   let camera = settings.camera === 'cockpit' ? 'cockpit' : 'chase';
   let sound = settings.sound ?? !settings.muted, motion = settings.motion ?? !settings.reducedMotion;
   function persistPreference(patch) { saveSettings(patch).then(onUpdate).catch(() => {}); }
@@ -76,9 +74,6 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
     finished = true;
     hudElement.inert = true;
     input.reset();
-    order = standings(rivals, race);
-    race.finalPosition = order.position;
-    race.fieldSize = order.total;
     const summary = finishSummary(race);
     audio.idle();
     overlay.hidden = false;
@@ -100,8 +95,8 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
   }
   function draw(steer=0,frameMs=0) {
     renderer.render(race, {camera,frameMs,time: Math.max(0, 3-countdown) + race.elapsed,steer,
-      quality: settings.quality, motion, reducedMotion: !motion, rivals});
-    hud.frame(race, order);
+      quality: settings.quality, motion, reducedMotion: !motion});
+    hud.frame(race);
   }
   function frame(ms) {
     if (disposed || finished) return;
@@ -121,26 +116,6 @@ export function mountRace(container, {profile, settings = {}, onExit, onFinish, 
         const previousGate = race.lastPrecisionGate;
         const beforeStep = race.elapsed;
         stepRace(race,controls,dt);
-        stepRivals(rivals,race,dt);
-        const before = order;
-        order = standings(rivals,race);
-        if (race.elapsed > 2 && order.position !== before.position) {
-          if (order.position < before.position) {
-            const passed = order.rows[order.position];
-            hud.callout(order.position === 1 ? 'RACE LEADER' : 'OVERTAKE · ' + (passed?.name ?? '').toUpperCase(), 'gold');
-            audio.note(880,0.09); audio.note(1320,0.16,0.08);
-          } else hud.callout('POSITION LOST', 'red');
-        }
-        if (race.lastDrift && race.lastDrift !== lastDrift) {
-          lastDrift = race.lastDrift;
-          hud.callout('DRIFT  +' + Math.round(lastDrift.charge) + '% NITRO', 'cyan');
-          audio.note(990,0.1);
-        }
-        const inWake = (race.draft ?? 0) > 0.35;
-        if (inWake && !drafting) hud.callout('SLIPSTREAM', 'cyan');
-        drafting = inWake || (drafting && (race.draft ?? 0) > 0.15);
-        if (race.boosting && !wasBoosting) hud.callout('NITRO', 'cyan');
-        wasBoosting = race.boosting;
         if (race.elapsed !== beforeStep) input.acknowledge();
         if (race.lastPrecisionGate !== previousGate && race.lastPrecisionGate.charge > 0) {
           audio.note(1046, 0.085);

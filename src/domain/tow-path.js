@@ -3,8 +3,9 @@ import { flightX, flightY, laneWidthAt } from './course.js';
 export const TRACE_LENGTH = 5.3;
 export const TEAM_LENGTH = 2 * TRACE_LENGTH;
 const BODY_HEIGHT = 1.1;
-const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
+// Each sample records a place the leaders actually visited. Arc length, not
+// elapsed time, pays out the traces as the team accelerates or slows down.
 function pathPoint(d, lateral, altitude, heading = 0, bank = 0, pitch = 0) {
   return {
     d,
@@ -15,43 +16,58 @@ function pathPoint(d, lateral, altitude, heading = 0, bank = 0, pitch = 0) {
     heading,
     bank,
     pitch,
+    station: 0,
   };
 }
 
-// The pilot flies the hull. Each pair of reindeer is placed on the arc the hull
-// is about to fly, and leans into a new rein before the hull has finished rolling.
-// The lead pair therefore still shows the turn first without delaying the controls.
-function rank(race, length, lead) {
-  const speed = Math.max(20, (race.speed ?? 80) / 3.6);
-  const seconds = length / speed;
-  const d = race.distance + length * Math.cos(race.heading ?? 0);
-  const width = laneWidthAt(race.distance);
-  const anticipation = 3.8 * lead * ((race.leadBank ?? 0) - (race.bank ?? 0));
-  const lateral = clamp(race.lateral + ((race.strafe ?? 0) * seconds + anticipation) / width, -1.04, 1.04);
-  const altitude = clamp(race.altitude + (race.lift ?? 0) * seconds * 1.2, 0.02, 1.02);
-  const bank = (race.bank ?? 0) + lead * ((race.leadBank ?? 0) - (race.bank ?? 0));
-  const heading = (race.heading ?? 0) + lead * ((race.leadHeading ?? 0) - (race.heading ?? 0));
-  return pathPoint(d, lateral, altitude, heading, bank, (race.leadPitch ?? 0) * lead + (race.pitch ?? 0) * (1 - lead));
+function length(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y, b.d - a.d);
 }
 
-export function placeTeam(race) {
-  const previous = race.tow;
-  race.tow = {
-    front: rank(race, TEAM_LENGTH, 1),
-    wheel: rank(race, TRACE_LENGTH, 0.5),
-    rear: pathPoint(race.distance, race.lateral, race.altitude, race.heading, race.bank, race.pitch),
+function between(a, b, station) {
+  const f = (station - a.station) / (b.station - a.station);
+  const mix = (key) => a[key] + (b[key] - a[key]) * f;
+  const d = mix('d'),
+    x = mix('x');
+  return {
+    d,
+    x,
+    y: mix('y'),
+    lateral: (x - flightX(d, 0)) / laneWidthAt(d),
+    altitude: mix('altitude'),
+    heading: mix('heading'),
+    bank: mix('bank'),
+    pitch: mix('pitch'),
+    station,
   };
-  race.previousTow = previous ?? race.tow;
 }
 
-// Launch, restart or a checkpoint restore: settle every motion term and stand
-// the team straight ahead of the hull.
+function atStation(history, station) {
+  const end = history.findIndex((point) => point.station >= station);
+  if (end <= 0) return history[0];
+  return between(history[end - 1], history[end], station);
+}
+
 export function resetTowPath(race) {
+  const { distance, lateral, altitude } = race;
+  // Seed the launch/recovery along the actual course tangent at this position.
+  // Both draw lengths are measured in world metres, even on a steep river bend.
+  const history = [pathPoint(distance, lateral, altitude)];
+  const seedStep = TEAM_LENGTH / 12;
+  for (let i = 0; i < 12; i++) {
+    const last = history.at(-1);
+    const forward = pathPoint(last.d + 1, lateral, altitude);
+    const next = pathPoint(last.d + seedStep / length(last, forward), lateral, altitude);
+    next.station = last.station + length(last, next);
+    history.push(next);
+  }
+  const front = history.at(-1);
+  race.towTrail = history;
+  race.tow = { front, wheel: atStation(history, front.station - TRACE_LENGTH), rear: history[0] };
+  race.previousTow = race.tow;
   race.bank = 0;
   race.heading = 0;
   race.pitch = 0;
-  race.strafe = 0;
-  race.lift = 0;
   race.leadHeading = 0;
   race.leadBank = 0;
   race.leadPitch = 0;
@@ -59,6 +75,43 @@ export function resetTowPath(race) {
   race.leadClimbRate = 0;
   race.lateralSpeed = 0;
   race.towLoad = 0.24;
-  race.tow = null;
-  placeTeam(race);
+}
+
+// Replays and checkpoint restores may place the hull directly at an authored
+// coordinate. A displaced hull cannot continue towing an old segment of river.
+export function ensureTowPath(race) {
+  const rear = race.tow?.rear;
+  if (
+    !rear ||
+    Math.abs(race.distance - rear.d) > 0.001 ||
+    Math.abs(race.lateral - rear.lateral) > 0.0001 ||
+    Math.abs(race.altitude - rear.altitude) > 0.0001
+  ) {
+    resetTowPath(race);
+  }
+}
+
+export function advanceTow(race, nextD, nextLateral, nextAltitude, dt) {
+  const old = race.tow;
+  const history = race.towTrail;
+  const front = pathPoint(nextD, nextLateral, nextAltitude, race.leadHeading, race.leadBank, race.leadPitch);
+  front.station = old.front.station + length(old.front, front);
+  history.push(front);
+  const hullStation = front.station - TEAM_LENGTH;
+  while (history.length > 2 && history[1].station < hullStation) history.shift();
+  const wheel = atStation(history, front.station - TRACE_LENGTH);
+  const rear = atStation(history, hullStation);
+  race.previousTow = old;
+  race.tow = { front, wheel, rear };
+  race.distance = Math.min(race.length, rear.d);
+  race.progress = race.distance / race.length;
+  race.lateral = rear.lateral;
+  race.altitude = rear.altitude;
+  race.bank = rear.bank;
+  race.pitch = rear.pitch;
+  race.lateralSpeed = (rear.lateral - old.rear.lateral) / dt;
+  race.climbRate = (flightY(rear.d, rear.altitude) - flightY(rear.d, old.rear.altitude)) / dt;
+  race.forwardSpeed = (rear.d - old.rear.d) / dt;
+  const slope = (flightX(rear.d + 1, rear.lateral) - flightX(rear.d - 1, rear.lateral)) / 2;
+  race.heading = Math.atan2(rear.x - old.rear.x, rear.d - old.rear.d) - Math.atan(slope);
 }
